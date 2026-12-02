@@ -1,0 +1,84 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Warband Calendar Companion</title>
+<style>
+:root{--bg:#0b0d14;--c:#151927;--b:#2a3150;--t:#e8ecf7;--m:#8a93ad;--ok:#4ade80;--no:#f87171;--tn:#fb923c;--ac:#7c8cff}
+*{box-sizing:border-box}body{margin:0;font:14px/1.55 system-ui,'Malgun Gothic',sans-serif;color:var(--t);background:radial-gradient(900px 520px at 10% -10%,#1d2a55,transparent 60%),radial-gradient(700px 420px at 100% 0,#3a1d55,transparent 55%),var(--bg);min-height:100vh}
+.app{display:flex;min-height:100vh}aside{width:216px;padding:18px 12px;border-right:1px solid var(--b);background:rgba(11,13,20,.6);display:flex;flex-direction:column;gap:6px;position:sticky;top:0;height:100vh}
+.logo{font-weight:800;font-size:17px;padding:4px 10px 14px;background:linear-gradient(90deg,#ff8000,#a335ee,#0070dd);-webkit-background-clip:text;background-clip:text;color:transparent}
+.nv{display:flex;gap:10px;align-items:center;padding:10px 12px;border-radius:12px;border:1px solid transparent;color:var(--m);cursor:pointer;background:none;font:inherit;text-align:left;width:100%}.nv:hover{background:#171c30;color:var(--t)}.nv.on{background:#232c52;border-color:#4a58a6;color:var(--t)}
+.dot{width:9px;height:9px;border-radius:50%;background:#475069;margin-left:auto}.dot.ok{background:var(--ok);box-shadow:0 0 8px var(--ok)}.dot.bad{background:var(--tn)}
+.sp{flex:1}.ver{font-size:12px;color:var(--m);padding:0 10px}
+main{flex:1;max-width:860px;padding:26px 28px}h1{margin:0 0 4px;font-size:22px}.sub{color:var(--m);margin:0 0 18px}
+.card{background:linear-gradient(180deg,#1a2036,#141828);border:1px solid var(--b);border-radius:16px;padding:18px;margin-bottom:14px}.card h2{margin:0 0 4px;font-size:16px;display:flex;align-items:center;gap:10px}.card p{margin:4px 0;color:var(--m)}
+.num{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:#2b3558;font-size:13px;font-weight:800}.num.ok{background:var(--ok);color:#06210f}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}.tag{background:#0f1322;border:1px solid var(--b);border-radius:999px;padding:2px 11px;font-size:12px}.tag.ok{color:var(--ok);border-color:#2e6b48}.tag.no{color:var(--tn);border-color:#6b4a2e}
+button.b{font:inherit;color:#fff;border:0;border-radius:11px;padding:8px 16px;cursor:pointer;background:linear-gradient(135deg,#5b6cff,#8a4dff);font-weight:700}button.b:hover{filter:brightness(1.12)}button.b.g{background:#222a45;font-weight:500;border:1px solid var(--b)}button.b:disabled{opacity:.5;cursor:wait}
+input,select{font:inherit;color:var(--t);background:#0d1020;border:1px solid var(--b);border-radius:10px;padding:8px 11px;width:100%}input:focus,select:focus{outline:0;border-color:var(--ac)}label{display:block;font-size:12px;color:var(--m);margin:10px 0 4px}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:10px}.pick{display:block;width:100%;text-align:left;margin-top:6px;font:inherit;color:var(--t);padding:9px 12px;border-radius:10px;border:1px solid var(--b);background:#12162a;cursor:pointer}.pick:hover{border-color:var(--ac)}
+.sw{width:46px;height:26px;border-radius:99px;border:1px solid var(--b);background:#222a45;position:relative;cursor:pointer;padding:0}.sw:after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#8a93ad;transition:.18s}.sw.on{background:#3b49c4}.sw.on:after{left:23px;background:#fff}
+.line{display:flex;align-items:center;gap:12px;justify-content:space-between;padding:8px 0}.line b{display:block}.line span{color:var(--m);font-size:12px}
+.term{background:#080a12;border:1px solid var(--b);border-radius:12px;padding:10px 12px;height:230px;overflow:auto;font:12px/1.5 Consolas,monospace;color:#b9c3e6;white-space:pre-wrap}.term i{color:#5d6a99;font-style:normal;margin-right:8px}
+.qrs{display:flex;flex-wrap:wrap;gap:14px;margin-top:10px}.qr{width:230px;background:#10142a;border:1px solid var(--b);border-radius:14px;padding:12px}.qr img{width:100%;background:#fff;border-radius:8px;display:block}.qr input{font-size:11px;margin-top:8px}.qr b{display:block;margin-bottom:6px}.qr span{font-size:12px;color:var(--m)}
+code{background:#0b0d14;padding:1px 6px;border-radius:6px;color:#9fb0ff;user-select:all}details{margin-top:10px;color:var(--m)}summary{cursor:pointer;color:#9fb0ff}ol{margin:8px 0;padding-left:20px}
+#toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:#232c52;border:1px solid #4a58a6;border-radius:12px;padding:10px 18px;display:none;z-index:9}
+.hide{display:none}@media(max-width:700px){aside{display:none}main{padding:16px}.g2{grid-template-columns:1fr}}
+</style>
+<div class="app"><aside><div class="logo">⚔ Warband Calendar</div>
+<button class="nv on" data-t="home">🏠 시작하기<i class="dot" id="d-home"></i></button><button class="nv" data-t="logs">📊 로그 점수<i class="dot" id="d-logs"></i></button><button class="nv" data-t="phone">📱 모바일 연동<i class="dot" id="d-phone"></i></button><button class="nv" data-t="set">⚙ 설정</button>
+<div class="sp"></div><div class="ver" id="ver"></div><button class="nv" id="quit">⏻ 프로그램 종료</button></aside>
+<main>
+<section id="p-home"><h1>시작하기</h1><p class="sub">위에서부터 차례로 하면 끝나요. 한 번만 하면 돼요.</p>
+<div class="card"><h2><span class="num" id="n1">1</span>와우 폴더</h2><div id="s1"></div>
+<details><summary>폴더를 직접 입력하기</summary><label>와우 설치 폴더 (예: D:/Games/World of Warcraft)</label><div class="row" style="margin-top:0"><input id="wp" placeholder="C:/Program Files (x86)/World of Warcraft"><button class="b" id="wset" style="white-space:nowrap">확인</button></div></details></div>
+<div class="card"><h2><span class="num" id="n2">2</span>애드온 설치</h2><div id="s2"></div></div>
+<div class="card"><h2><span class="num" id="n3">3</span>게임에서 저장 파일 만들기</h2><div id="s3"></div></div>
+<div class="card"><h2><span class="num" id="n4">4</span>로그 점수 (선택)</h2><p>Warcraft Logs 점수를 달력에 보여주려면 키를 한 번 등록하세요. 없어도 달력은 다 쓸 수 있어요.</p><div class="row"><button class="b g" data-go="logs">로그 점수 설정으로</button></div></div></section>
+<section id="p-logs" class="hide"><h1>로그 점수</h1><p class="sub">게임에서 로그아웃하거나 /reload 하면 참가자의 점수를 자동으로 받아 와요.</p>
+<div class="card"><h2>Warcraft Logs 연결</h2><div class="g2"><div><label>클라이언트 ID</label><input id="cid" autocomplete="off"></div><div><label>클라이언트 비밀키 <span id="sk"></span></label><input id="sec" type="password" autocomplete="new-password" placeholder="비밀키를 붙여넣기"></div></div>
+<div class="g2"><div><label>지역</label><select id="rg"><option value="kr">한국 (KR)</option><option value="us">북미 (US)</option><option value="eu">유럽 (EU)</option><option value="tw">대만 (TW)</option></select></div></div>
+<div class="row"><button class="b" id="csave">저장하고 연결 확인</button><span id="cmsg" class="muted"></span></div>
+<details><summary>키는 어디서 받나요?</summary><ol><li>Warcraft Logs 사이트 하단의 <b>API</b> 안내 → <b>클라이언트 관리</b></li><li><b>Create Client</b> 를 누르고 이름은 아무거나 (V2)</li><li>나온 <b>Client ID</b> 와 <b>Client Secret</b> 을 위 칸에 붙여넣기 (비밀키는 한 번만 보여요)</li></ol></details></div>
+<div class="card"><div class="line"><div><b>자동 동기화</b><span>저장 파일이 바뀌면(로그아웃·/reload) 알아서 점수를 받아요</span></div><button class="sw" id="auto"></button></div>
+<div class="row"><button class="b" id="sync">지금 동기화</button><span class="tag" id="lastsync">아직 안 했어요</span><span class="tag" id="scorecnt"></span></div></div>
+<div class="card"><h2>진행 기록</h2><div class="term" id="term"></div></div></section>
+<section id="p-phone" class="hide"><h1>모바일 연동</h1><p class="sub">휴대폰 카메라로 QR 코드를 찍으면 바로 열려요. 열린 뒤 브라우저 메뉴의 <b>홈 화면에 추가</b>를 누르면 앱처럼 쓸 수 있어요.</p>
+<div class="card"><h2>접속 주소</h2><div class="qrs" id="qrs"></div><p style="margin-top:12px">같은 Wi-Fi에서는 코드 없이 열려요. 처음에 Windows 방화벽 창이 뜨면 <b>개인 네트워크</b>를 허용하세요.</p></div>
+<div class="card"><div class="line"><div><b>외부 접속 (보안 터널)</b><span id="tsub">어디서든 열리는 주소를 만들어요. 주소는 켤 때마다 바뀌어요.</span></div><button class="sw" id="tun"></button></div>
+<div id="tinfo" class="hide"><p>cloudflared 가 필요해요. 명령 프롬프트에 아래를 한 번 실행한 뒤 이 프로그램을 다시 켜세요.</p><code>winget install --id Cloudflare.cloudflared</code></div></div></section>
+<section id="p-set" class="hide"><h1>설정</h1><p class="sub">프로그램 동작과 저장 위치예요.</p>
+<div class="card"><div class="line"><div><b>컴퓨터를 켤 때 자동 실행</b><span id="asub">백그라운드로 실행해서 로그 점수를 계속 최신으로 유지해요 (Windows)</span></div><button class="sw" id="ast"></button></div></div>
+<div class="card"><h2>정보</h2><p>설정 파일: <code id="cp"></code></p><p>이 프로그램을 닫으면 모바일 연동와 자동 동기화도 멈춰요.</p></div></section>
+</main></div><div id="toast"></div>
+<script>
+const $=s=>document.querySelector(s),$$=s=>document.querySelectorAll(s);
+const api=(p,b)=>fetch('/app/api/'+p,b===undefined?{}:{method:'POST',headers:{'X-WB-App':'1','Content-Type':'application/json'},body:JSON.stringify(b)}).then(r=>r.json());
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let S=null,seq=0,filled=false,qrKey='';
+function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>t.style.display='none',3200)}
+function ago(ts){if(!ts)return'';const m=Math.round((Date.now()/1e3-ts)/60);return m<1?'방금 전':m<60?m+'분 전':m<1440?Math.floor(m/60)+'시간 전':Math.floor(m/1440)+'일 전'}
+function show(t){$$('main>section').forEach(s=>s.classList.toggle('hide',s.id!='p-'+t));$$('.nv[data-t]').forEach(b=>b.classList.toggle('on',b.dataset.t==t))}
+$$('.nv[data-t]').forEach(b=>b.onclick=()=>show(b.dataset.t));$$('[data-go]').forEach(b=>b.onclick=()=>show(b.dataset.go));
+function render(){const s=S,a=s.addon,w=s.wow,sv=s.save,c=s.config;$('#ver').textContent='버전 '+s.version+(s.frozen?'':' (소스)');$('#cp').textContent=s.config_path;
+$('#n1').className='num'+(w.valid?' ok':'');$('#n2').className='num'+(a.installed&&!a.needs_update?' ok':'');$('#n3').className='num'+(sv.found?' ok':'');
+$('#s1').innerHTML=w.valid?`<p>✔ 찾았어요: <code>${esc(c.wow_dir)}</code></p>`:(w.detected.length?`<p>설치된 와우를 찾았어요. 사용할 폴더를 누르세요.</p>`+w.detected.map(p=>`<button class="pick" data-w="${esc(p)}">${esc(p)}</button>`).join(''):`<p>자동으로 찾지 못했어요. 아래에서 폴더를 직접 입력해 주세요.</p>`);
+$('#s2').innerHTML=!w.valid?'<p>먼저 1번을 끝내 주세요.</p>':`<p>${a.installed?(a.needs_update?'새 버전이 있어요.':'✔ 최신 버전이 설치돼 있어요.')+(a.version?` (버전 ${esc(a.version)})`:''):'아직 설치되지 않았어요.'}</p><div class="row"><button class="b" id="inst">${a.installed?(a.needs_update?'업데이트':'다시 설치'):'애드온 설치'}</button>${a.has_source?'':'<span class="tag no">프로그램에 애드온 파일이 없어요</span>'}</div><p>게임이 켜져 있어도 설치할 수 있어요. 설치 후 게임에서 <code>/reload</code> 하세요.</p>`;
+$('#s3').innerHTML=sv.found?`<p>✔ 저장 파일을 찾았어요 · 마지막 갱신 ${ago(sv.mtime)}</p><p>일정을 더 모으려면 다른 캐릭터로도 접속해 보세요. (접속한 캐릭터의 달력만 저장돼요)</p>`:'<p>게임에서 애드온을 켠 캐릭터로 접속한 뒤 <b>로그아웃</b>(또는 <code>/reload</code>)하면 저장 파일이 만들어져요. 이 화면은 자동으로 확인해요.</p>';
+$('#d-home').className='dot '+(w.valid&&a.installed&&sv.found?'ok':'bad');$('#d-logs').className='dot '+(s.sync.creds?'ok':'');$('#d-phone').className='dot '+(s.server.urls.length?'ok':'');
+if(!filled){$('#cid').value=c.client_id;$('#rg').value=c.region;filled=true}$('#sk').textContent=c.has_secret?'(저장됨)':'';
+$('#auto').classList.toggle('on',c.auto_sync);const l=s.sync.last;$('#lastsync').textContent=l.time?(l.ok?'✔ ':'⚠ ')+ago(l.time)+' · '+l.msg:'아직 안 했어요';$('#sync').disabled=s.sync.running;$('#sync').textContent=s.sync.running?'동기화 중…':'지금 동기화';
+$('#scorecnt').textContent=s.scores.count?`점수 ${s.scores.count}명 저장됨`:'점수 데이터 없음';
+const k=JSON.stringify(s.server.urls);if(k!=qrKey){qrKey=k;$('#qrs').innerHTML=s.server.urls.map(u=>`<div class="qr"><b>${esc(u.name)}</b><img src="/app/api/qr?u=${encodeURIComponent(u.url)}" alt="QR"><input readonly value="${esc(u.url)}" onclick="this.select()"><span>${esc(u.note)}</span></div>`).join('')}
+$('#tun').classList.toggle('on',s.tunnel.on);$('#tinfo').classList.toggle('hide',s.tunnel.installed||!s.tunnel.on&&false);$('#tinfo').classList.toggle('hide',s.tunnel.installed);
+$('#ast').classList.toggle('on',s.autostart);if(s.platform!='nt')$('#asub').textContent='시작 프로그램 등록은 Windows 에서만 지원해요.'}
+document.addEventListener('click',async e=>{const t=e.target;
+if(t.dataset.w){const r=await api('wow-dir',{path:t.dataset.w});toast(r.ok?'와우 폴더를 저장했어요':r.msg);poll()}
+else if(t.id=='wset'){const r=await api('wow-dir',{path:$('#wp').value});toast(r.ok?'와우 폴더를 저장했어요':r.msg);poll()}
+else if(t.id=='inst'){t.disabled=true;const r=await api('install-addon',{});toast(r.msg||'설치했어요');t.disabled=false;poll()}
+else if(t.id=='csave'){await api('config',{client_id:$('#cid').value,client_secret:$('#sec').value,region:$('#rg').value});$('#sec').value='';$('#cmsg').textContent='확인 중…';const r=await api('test-credentials',{});$('#cmsg').textContent=(r.ok?'✔ ':'⚠ ')+r.msg;poll()}
+else if(t.id=='sync'){const r=await api('sync',{});toast(r.started?'동기화를 시작했어요':'이미 동기화 중이에요');poll()}
+else if(t.id=='auto'){await api('config',{auto_sync:!S.config.auto_sync});poll()}
+else if(t.id=='tun'){const r=await api('tunnel',{on:!S.tunnel.on});if(!r.ok)toast(r.msg);poll()}
+else if(t.id=='ast'){const r=await api('autostart',{on:!S.autostart});if(!r.ok)toast(r.msg);poll()}
+else if(t.id=='quit'){if(confirm('프로그램을 종료할까요? (모바일 연동와 자동 동기화도 멈춰요)')){await api('quit',{});document.body.innerHTML='<div style="padding:60px;text-align:center;color:#8a93ad">종료했어요. 이 탭은 닫아도 돼요.</div>'}}});
+async function poll(){try{S=await api('status');render();const r=await api('log?since='+seq);const tm=$('#term');for(const l of r.lines){tm.insertAdjacentHTML('beforeend',`<div><i>${l.t}</i>${esc(l.m)}</div>`);seq=l.i}if(r.lines.length)tm.scrollTop=tm.scrollHeight}catch(x){}}
+poll();setInterval(poll,2500);
+</script>

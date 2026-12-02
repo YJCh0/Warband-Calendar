@@ -1,0 +1,10 @@
+## Interface: 120007
+## Title: Warband Calendar
+## Notes: 월간 계정 달력 (모든 캐릭터의 초대 일정, 로그 점수, 관리 기능)
+## Author: Youngjun
+## Version: 1.2
+## SavedVariables: WarbandCalendarDB
+## IconTexture: Interface\Icons\INV_Misc_Note_01
+
+WarbandCalendarData.lua
+WarbandCalendar.lua

@@ -1,0 +1,646 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d0e14">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="WB 달력">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<title>Warband Calendar</title>
+<style>
+:root {
+  --bg: #0b0c12; --card: #151724; --card2: #1d2032; --line: #282c42; --text: #eceef7; --muted: #9298b4; --dim: #6b7090;
+  /* 색은 게임 애드온과 같은 값 */
+  --mythic: #ff8000; --heroic: #a336ed; --normal: #0070de; --unknown: #595a6b;
+  --accept: #6fdc8c; --tentative: #f5a855; --decline: #f07272; --pending: #c9cdd8; --gold: #ffd100; --blue: #6c8cff;
+  --row: #1a1a26; --time: #d0d0d8; --soft: #b0b0b8; --pname: #8f93a3;
+  --safe-top: env(safe-area-inset-top, 0px); --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; background: var(--bg); color: var(--text);
+  font: 15px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif; }
+body { padding: var(--safe-top) 0 calc(var(--safe-bottom) + 76px); }
+.wrap { max-width: 720px; margin: 0 auto; padding: 0 12px; }
+button { font: inherit; color: var(--text); background: var(--card2); border: 1px solid var(--line); border-radius: 10px;
+  padding: 7px 12px; cursor: pointer; }
+button:active { transform: scale(.97); }
+.muted { color: var(--muted); } .dim { color: var(--dim); }
+
+/* 머리글 */
+header { position: sticky; top: 0; z-index: 5; background: var(--bg); padding: 10px 0 6px; }
+.bar { display: flex; align-items: center; gap: 6px; }
+.bar h1 { flex: 1; margin: 0; font-size: 19px; text-align: center; letter-spacing: -.2px; }
+.bar .nav { width: 40px; padding: 7px 0; font-size: 18px; line-height: 1; }
+.status { text-align: center; color: var(--dim); font-size: 12px; margin-top: 3px; }
+.status b { color: var(--tentative); font-weight: 600; }
+
+/* 필터 */
+.filters { display: flex; gap: 6px; overflow-x: auto; padding: 8px 0 2px; scrollbar-width: none; }
+.filters::-webkit-scrollbar { display: none; }
+.fchip { flex: none; padding: 5px 11px; border-radius: 999px; font-size: 13px; background: var(--card); border: 1px solid var(--line); color: var(--muted); }
+.fchip.on { background: #2b3358; border-color: var(--blue); color: #fff; }
+.fchip .n { margin-left: 4px; font-weight: 700; color: var(--tentative); }
+.fchip.on .n { color: var(--gold); }
+select.fchip { appearance: none; -webkit-appearance: none; padding-right: 24px;
+  background-image: linear-gradient(45deg, transparent 50%, #9298b4 50%), linear-gradient(135deg, #9298b4 50%, transparent 50%);
+  background-position: calc(100% - 13px) 55%, calc(100% - 9px) 55%; background-size: 4px 4px; background-repeat: no-repeat; font: inherit; font-size: 13px; }
+
+/* 요약 */
+.hero { margin: 10px 0 4px; background: linear-gradient(135deg, #1a1d30, #141625); border: 1px solid var(--line); border-radius: 16px; padding: 12px 14px; }
+.hero .lab { font-size: 12px; color: var(--muted); display: flex; justify-content: space-between; }
+.hero .lab b { color: var(--gold); font-weight: 600; }
+.hero .main { display: flex; align-items: center; gap: 8px; margin-top: 4px; cursor: pointer; }
+.hero .main .ttl { flex: 1; min-width: 0; font-size: 17px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hero .when { font-size: 13px; color: var(--text); margin-top: 2px; }
+.hero .stats { display: flex; gap: 8px; margin-top: 10px; }
+.hero .stat { flex: 1; background: rgba(255,255,255,.04); border: 1px solid var(--line); border-radius: 12px; padding: 7px 10px; cursor: pointer; }
+.hero .stat .v { font-size: 20px; font-weight: 800; line-height: 1.1; }
+.hero .stat .k { font-size: 11px; color: var(--muted); }
+
+/* 달력 */
+.weekdays, .grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; }
+.weekdays div { text-align: center; color: var(--muted); font-size: 11px; padding: 8px 0 3px; }
+.weekdays div:first-child { color: #ff6b6b; } .weekdays div:last-child { color: #6b9bff; }
+.grid { touch-action: pan-y; }
+.cell { position: relative; min-height: 64px; background: var(--card); border: 1px solid var(--line); border-radius: 9px;
+  padding: 3px 3px 3px; display: flex; flex-direction: column; gap: 2px; overflow: hidden; cursor: pointer; }
+.cell.empty { background: transparent; border-color: transparent; cursor: default; }
+.cell.past { opacity: .55; }
+.cell.today { border-color: var(--blue); box-shadow: inset 0 0 0 1px var(--blue); }
+.cell.sel { background: #23284a; border-color: var(--gold); box-shadow: inset 0 0 0 1px var(--gold); opacity: 1; }
+.cell .n { font-size: 11px; color: var(--muted); padding-left: 2px; display: flex; justify-content: space-between; align-items: center; }
+.cell .n .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--tentative); margin-right: 2px; }
+.cell.sun .n { color: #ff7b7b; } .cell.sat .n { color: #7ba4ff; }
+.cell.today .n { color: #a9bfff; font-weight: 800; }
+.ev { font-size: 10px; line-height: 13px; border-radius: 4px; padding: 1px 3px; white-space: nowrap; overflow: hidden;
+  text-overflow: clip; font-weight: 700; font-variant-numeric: tabular-nums; border-left: 3px solid; text-shadow: 0 0 2px #000, 0 0 2px #000; }
+.ev i { display: block; font-style: normal; font-weight: 600; font-size: 9.5px; overflow: hidden; text-overflow: ellipsis; }
+.ev.dec i { text-decoration: none; }
+.ev.dec { opacity: .4; text-decoration: line-through; }
+.more { font-size: 10px; color: var(--muted); padding-left: 3px; line-height: 1; }
+.swipehint { text-align: center; color: var(--dim); font-size: 11px; margin: 6px 0 0; }
+
+/* 카드 */
+h2 { font-size: 14px; margin: 18px 2px 8px; color: var(--gold); display: flex; align-items: baseline; gap: 6px; }
+h2 small { color: var(--muted); font-weight: 400; font-size: 12px; }
+.card { background: var(--row); border-left: 4px solid var(--unknown); border-radius: 6px;
+  padding: 8px 11px 9px; margin: 0 0 5px; cursor: pointer; display: flex; gap: 10px; }
+.card:active { background: #24243a; }
+.card .dt { flex: none; width: 40px; text-align: center; line-height: 1.25; padding-top: 1px; }
+.card .dt b { display: block; font-size: 14px; } .card .dt span { font-size: 12px; color: var(--soft); }
+.card .bd { flex: 1; min-width: 0; }
+.card .t { display: flex; align-items: center; gap: 8px; }
+.card .t .tm { font-weight: 700; font-variant-numeric: tabular-nums; color: var(--time); flex: none; }
+.card .t .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; font-size: 15px; }
+.card .t .tg { flex: none; font-size: 11.5px; font-weight: 700; margin-left: 4px; }
+.card .meta { display: flex; align-items: center; gap: 10px; margin-top: 2px; font-size: 13px; color: var(--soft); }
+.card .meta .df { font-weight: 700; }
+.card .chars { margin-top: 3px; font-size: 13px; line-height: 1.5; }
+.card .chars .c { margin-right: 7px; white-space: nowrap; display: inline-block; }
+.chip { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 800; color: #fff; flex: none; }
+.pill { font-size: 12px; font-weight: 700; padding: 1px 8px; border-radius: 999px; background: rgba(255,255,255,.07); flex: none; }
+.tag { font-size: 11px; font-weight: 700; padding: 0 6px; border-radius: 6px; border: 1px solid; flex: none; }
+.rel { margin-left: auto; color: var(--muted); font-size: 12px; flex: none; }
+.empty-msg { text-align: center; color: var(--muted); padding: 28px 0; }
+.err { background: #3a1d22; border: 1px solid #7a2f3a; color: #ffb4bd; border-radius: 12px; padding: 12px; margin: 10px 0; }
+
+/* 캐릭터 */
+.char { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 11px 13px; margin: 0 0 8px; cursor: pointer; }
+.char .top { display: flex; align-items: center; gap: 8px; }
+.char .top b { font-size: 16px; flex: 1; }
+.char .top .upd { font-size: 12px; color: var(--muted); }
+.char .top .upd.old { color: var(--tentative); }
+.char .nums { display: flex; gap: 12px; margin-top: 4px; font-size: 13px; color: var(--muted); }
+.char .nums b { color: var(--text); }
+.char .next { margin-top: 6px; font-size: 13px; }
+
+/* 하단 탭 */
+.tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 6; display: flex; justify-content: center;
+  padding: 6px 8px calc(6px + var(--safe-bottom)); background: rgba(11,12,18,.96); border-top: 1px solid var(--line); backdrop-filter: blur(8px); }
+.tabs button { flex: 1; max-width: 160px; background: none; border: none; color: var(--dim); font-size: 12px; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px 0; }
+.tabs button .ic { font-size: 19px; line-height: 1.1; }
+.tabs button.on { color: #fff; }
+.tabs button.on .ic { color: var(--gold); }
+.tabs .badge { position: relative; }
+.tabs .badge[data-n]:not([data-n="0"])::after { content: attr(data-n); position: absolute; top: -4px; right: -12px; background: var(--decline); color: #fff;
+  font-size: 10px; font-weight: 800; border-radius: 999px; padding: 0 5px; line-height: 15px; }
+
+/* 상세 */
+#sheet { position: fixed; inset: 0; z-index: 20; display: none; background: rgba(0,0,0,.6); }
+#sheet.open { display: block; }
+#sheet .panel { position: absolute; left: 0; right: 0; bottom: 0; max-height: 93%; overflow-y: auto; background: var(--bg);
+  border-top-left-radius: 18px; border-top-right-radius: 18px; border-top: 4px solid var(--unknown);
+  padding: 8px 14px calc(24px + var(--safe-bottom)); max-width: 720px; margin: 0 auto; }
+.grab { width: 40px; height: 4px; border-radius: 2px; background: #3a3f5c; margin: 0 auto 10px; }
+.panel .head { display: flex; align-items: flex-start; gap: 8px; }
+.panel .head h3 { flex: 1; margin: 0; font-size: 20px; line-height: 1.3; }
+.badges { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 2px; }
+.kv { display: grid; grid-template-columns: auto 1fr; gap: 5px 12px; font-size: 14px; margin: 10px 0; }
+.kv > div:nth-child(odd) { color: var(--muted); }
+.box { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin: 6px 0; white-space: pre-wrap; word-break: break-word; font-size: 14px; }
+.seg { display: flex; gap: 6px; flex-wrap: wrap; margin: 6px 0 8px; }
+.seg button { padding: 5px 10px; font-size: 13px; border-radius: 999px; background: var(--card); }
+.seg button.on { background: #2b3358; border-color: var(--blue); }
+.seg button b { margin-left: 3px; }
+.bar2 { height: 8px; border-radius: 4px; background: var(--card2); overflow: hidden; display: flex; margin: 8px 0 4px; }
+.bar2 i { display: block; height: 100%; }
+.info { font-size: 13.5px; margin: 5px 0; }
+.warn { color: var(--tentative); font-size: 13px; margin: 5px 0; }
+.group { margin-top: 10px; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.group .gh { display: flex; align-items: center; gap: 8px; padding: 7px 10px; background: var(--card2); font-size: 13px; font-weight: 700; }
+.group .gh .avg { margin-left: auto; font-weight: 600; color: var(--muted); }
+.row { display: grid; grid-template-columns: 1fr 56px 50px; align-items: center; gap: 6px; padding: 7px 10px; font-size: 14px; border-top: 1px solid rgba(255,255,255,.04); }
+.row .sc, .row .st { text-align: right; font-variant-numeric: tabular-nums; font-size: 13px; }
+.row .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row .nm small { color: var(--dim); }
+.classes { display: flex; flex-wrap: wrap; gap: 5px; margin: 6px 0; }
+.classes span { font-size: 12px; padding: 2px 8px; border-radius: 999px; background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.08); }
+.classes span.miss { opacity: .9; border-style: dashed; }
+.actions { display: flex; gap: 8px; margin: 12px 0 4px; }
+.actions button { flex: 1; font-size: 13.5px; padding: 9px 8px; }
+.legend { font-size: 12px; color: var(--dim); margin-top: 14px; line-height: 1.6; }
+#toast { position: fixed; left: 50%; bottom: calc(86px + var(--safe-bottom)); transform: translateX(-50%); z-index: 30; background: #2b3358;
+  border: 1px solid var(--blue); color: #fff; padding: 8px 14px; border-radius: 999px; font-size: 13px; opacity: 0; transition: opacity .2s; pointer-events: none; white-space: nowrap; }
+#toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="bar">
+      <button class="nav" id="prev" aria-label="이전 달">‹</button>
+      <h1 id="title">Warband Calendar</h1>
+      <button class="nav" id="next" aria-label="다음 달">›</button>
+      <button id="today">오늘</button>
+    </div>
+    <div class="status" id="status">불러오는 중…</div>
+    <div class="filters" id="filters"></div>
+  </header>
+  <div id="msg"></div>
+  <main id="main"></main>
+</div>
+<nav class="tabs">
+  <button id="tabCal" class="on"><span class="ic">▦</span>달력</button>
+  <button id="tabList"><span class="ic badge" id="needBadge">☰</span>다가오는 일정</button>
+  <button id="tabChars"><span class="ic">♟</span>캐릭터</button>
+  <button id="tabRefresh"><span class="ic">↻</span>새로고침</button>
+</nav>
+<div id="sheet"><div class="panel" id="panel"></div></div>
+<div id="toast"></div>
+
+<script>
+/*__WC_DATA__*/
+</script>
+<script>
+'use strict';
+// 구글 앱스 스크립트로 열었을 때: 드라이브의 데이터가 window.WC_DATA 로 들어오고, 새로고침은 google.script.run 으로 함
+const GAS = typeof window.WC_DATA !== "undefined";
+/* ---------- 상수 ---------- */
+const STATUS = ["초대됨", "수락", "거절", "확정", "불참", "대기", "신청", "미신청", "미정"];
+const PRIORITY = { 1: 1, 3: 1, 6: 1, 8: 2, 5: 3, 0: 4, 7: 4, 2: 5, 4: 5 };
+// 게임 애드온과 같은 색
+const DIFF = { mythic: { name: "신화", color: "#ff8000" }, heroic: { name: "영웅", color: "#a336ed" }, normal: { name: "일반", color: "#0070de" } };
+const KINDC = { accept: "#6fdc8c", tentative: "#f5a855", decline: "#f07272", pending: "#c9cdd8" };
+const TAGC = { 잠김: "#ffd100", 겹침: "#ff9f1a", 메모: "#66ccff", "난이도 확인": "#ff9f1a" };
+const KINDN = { accept: "수락", tentative: "미정", decline: "거절", pending: "응답 없음" };
+// 하나라도 수락 → 수락, 미정 → 미정, 응답할 캐릭터가 남았으면 응답 없음, 전부 거절일 때만 거절
+const RANK = { decline: 0, pending: 1, tentative: 2, accept: 3 };
+const CHAR_ORDER = { accept: 0, tentative: 1, pending: 2, decline: 3 };
+const ROLE = { T: ["탱", "#4da6ff"], H: ["힐", "#4dff6e"], D: ["딜", "#ff5555"] };
+const CLASS_COLOR = { WARRIOR: "#C79C6E", PALADIN: "#F58CBA", HUNTER: "#ABD473", ROGUE: "#FFF569", PRIEST: "#FFFFFF",
+  DEATHKNIGHT: "#C41F3B", SHAMAN: "#0070DE", MAGE: "#40C7EB", WARLOCK: "#8788EE", MONK: "#00FF96",
+  DRUID: "#FF7D0A", DEMONHUNTER: "#A330C9", EVOKER: "#33937F" };
+const CLASS_KO = { WARRIOR: "전사", PALADIN: "성기사", HUNTER: "사냥꾼", ROGUE: "도적", PRIEST: "사제", DEATHKNIGHT: "죽음의 기사",
+  SHAMAN: "주술사", MAGE: "마법사", WARLOCK: "흑마법사", MONK: "수도사", DRUID: "드루이드", DEMONHUNTER: "악마 사냥꾼", EVOKER: "기원사" };
+const ALL_CLASSES = Object.keys(CLASS_KO);
+const ETYPE = { 0: "공격대", 1: "던전", 2: "PvP", 3: "모임", 4: "기타" };
+const WD = "일월화수목금토";
+
+/* ---------- 상태 ---------- */
+const params = new URLSearchParams(location.search);
+if (params.get("t")) { try { localStorage.setItem("wc_token", params.get("t")); } catch (e) {} history.replaceState(null, "", location.pathname); }
+let token = ""; try { token = localStorage.getItem("wc_token") || ""; } catch (e) {}
+let saved = {}; try { saved = JSON.parse(localStorage.getItem("wc_view") || "{}"); } catch (e) {}
+const now0 = new Date();
+const st = { data: null, year: now0.getFullYear(), month: now0.getMonth() + 1, sel: null, tab: saved.tab || "cal",
+  kind: saved.kind || "all", diff: saved.diff || "all", char: saved.char || "", error: null, offline: false, rosterFilter: "all" };
+const $ = (s) => document.querySelector(s);
+function saveView() { try { localStorage.setItem("wc_view", JSON.stringify({ tab: st.tab, kind: st.kind, diff: st.diff, char: st.char })); } catch (e) {} }
+
+/* ---------- 유틸 ---------- */
+const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const pad = (n) => String(n).padStart(2, "0");
+const dkey = (y, m, d) => `${y}-${pad(m)}-${pad(d)}`;
+const todayKey = () => { const t = new Date(); return dkey(t.getFullYear(), t.getMonth() + 1, t.getDate()); };
+const kindOf = (s) => (s === 1 || s === 3 || s === 6) ? "accept" : (s === 2 || s === 4) ? "decline" : (s === 8 || s === 5) ? "tentative" : "pending";
+const diffInfo = (ev) => DIFF[ev.diff] || { name: null, color: "var(--unknown)" };
+const evDate = (ev) => new Date(`${ev.date}T${pad(ev.hour)}:${pad(ev.minute)}:00`);
+const evTime = (ev) => `${pad(ev.hour)}:${pad(ev.minute)}`;
+function parseColor(v) {
+  if (v >= 100) return "#e5cc80"; if (v >= 99) return "#e268a8"; if (v >= 95) return "#ff8000";
+  if (v >= 75) return "#a335ee"; if (v >= 50) return "#0070ff"; if (v >= 25) return "#1eff00"; return "#9d9d9d";
+}
+const classSpan = (name, cls) => `<span style="color:${CLASS_COLOR[cls] || "#ddd"}">${esc(name)}</span>`;
+const shortName = (full) => { const i = (full || "").indexOf("-"); return i < 0 ? [full, ""] : [full.slice(0, i), full.slice(i + 1)]; };
+function relTime(ev) {
+  const mins = Math.round((evDate(ev) - Date.now()) / 60000);
+  if (mins <= 0 && mins > -240) return { t: "진행 중", c: KINDC.accept };
+  if (mins <= 0) return { t: "지남", c: "var(--dim)" };
+  if (mins < 60) return { t: `${mins}분 후`, c: KINDC.tentative };
+  if (mins < 1440) return { t: `${Math.floor(mins / 60)}시간 후`, c: "var(--text)" };
+  return { t: `${Math.floor(mins / 1440)}일 후`, c: "var(--muted)" };
+}
+function dayLabel(dk) {
+  const t = todayKey();
+  const tm = new Date(); tm.setDate(tm.getDate() + 1);
+  if (dk === t) return "오늘";
+  if (dk === dkey(tm.getFullYear(), tm.getMonth() + 1, tm.getDate())) return "내일";
+  return "";
+}
+function ago(sec) {
+  if (!sec) return { t: "갱신 기록 없음", old: true };
+  const h = (Date.now() / 1000 - sec) / 3600;
+  if (h < 1) return { t: "방금 갱신", old: false };
+  if (h < 24) return { t: `${Math.floor(h)}시간 전 갱신`, old: false };
+  return { t: `${Math.floor(h / 24)}일 전 갱신`, old: h >= 72 };
+}
+function toast(msg) { const t = $("#toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove("show"), 1800); }
+function copyText(text) {
+  const done = () => toast("복사했어요. 디스코드나 채팅에 붙여 넣으세요");
+  if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text).then(done, () => fallback());
+  fallback();
+  function fallback() {                       // 같은 Wi-Fi(http) 주소에서는 클립보드 API 가 막혀 있어서 예전 방식으로 복사
+    const ta = document.createElement("textarea"); ta.value = text; ta.setAttribute("readonly", "");
+    ta.style.position = "fixed"; ta.style.opacity = "0"; document.body.appendChild(ta); ta.select(); ta.setSelectionRange(0, text.length);
+    let ok = false; try { ok = document.execCommand("copy"); } catch (e) {}
+    document.body.removeChild(ta);
+    if (ok) done(); else prompt("아래 글을 길게 눌러 복사하세요", text);
+  }
+}
+
+/* ---------- 필터 ---------- */
+// 고른 캐릭터만 보거나(모든 캐릭터면 전부), 그 캐릭터들의 응답으로 판단
+const mineOf = (ev) => st.char ? ev.mine.filter((c) => c.char === st.char) : ev.mine;
+const myKind = (ev) => { const m = mineOf(ev); return m.length ? m.reduce((b, c) => RANK[kindOf(c.status)] > RANK[b] ? kindOf(c.status) : b, "decline") : "pending"; };
+const needsReply = (ev) => mineOf(ev).some((c) => kindOf(c.status) === "pending") && evDate(ev) > Date.now();
+const joining = (ev) => mineOf(ev).some((c) => kindOf(c.status) === "accept");
+function passes(ev) {
+  if (st.char && !ev.mine.some((c) => c.char === st.char)) return false;
+  if (st.kind === "need" && !needsReply(ev)) return false;
+  if (st.kind === "join" && !joining(ev)) return false;
+  if (st.diff !== "all" && ev.diff !== st.diff) return false;
+  return true;
+}
+const allEvents = () => (st.data ? st.data.events : []);
+const shown = () => allEvents().filter(passes);
+function renderFilters() {
+  const el = $("#filters");
+  if (st.tab === "chars" || !st.data) { el.style.display = "none"; return; }
+  el.style.display = "";
+  const base = allEvents().filter((e) => !st.char || e.mine.some((c) => c.char === st.char));
+  const nNeed = base.filter(needsReply).length;
+  const chip = (group, val, label, n) => `<button class="fchip${st[group] === val ? " on" : ""}" data-g="${group}" data-v="${val}">${label}${n ? `<span class="n">${n}</span>` : ""}</button>`;
+  const chars = st.data.chars.slice().sort((a, b) => String(a.name).localeCompare(String(b.name), "ko"));
+  el.innerHTML = `<select class="fchip${st.char ? " on" : ""}" id="charSel"><option value="">모든 캐릭터</option>${chars.map((c) => `<option value="${esc(c.key)}"${c.key === st.char ? " selected" : ""}>${esc(c.name)}</option>`).join("")}</select>`
+    + chip("kind", "all", "전체") + chip("kind", "need", "응답 필요", nNeed) + chip("kind", "join", "참가")
+    + chip("diff", "all", "모든 난이도") + chip("diff", "mythic", "신화") + chip("diff", "heroic", "영웅") + chip("diff", "normal", "일반");
+  $("#charSel").onchange = (e) => { st.char = e.target.value; saveView(); render(); };
+}
+
+/* ---------- 데이터 ---------- */
+function gasFetch() {
+  return new Promise((ok, fail) => {
+    if (!(window.google && google.script && google.script.run)) return ok(window.WC_DATA);
+    google.script.run.withSuccessHandler(ok).withFailureHandler((e) => fail(new Error((e && e.message) || String(e)))).getData();
+  });
+}
+let gasFirst = true;
+async function load() {
+  if (GAS) {
+    try {
+      const body = gasFirst ? window.WC_DATA : await gasFetch();
+      gasFirst = false;
+      if (!body || body.error) throw new Error((body && body.error) || "드라이브에서 데이터를 읽지 못했어요.");
+      st.data = body; st.error = null; st.offline = false;
+      try { localStorage.setItem("wc_cache", JSON.stringify(body)); } catch (e) {}
+    } catch (e) {
+      st.error = e.message || String(e);
+      if (!st.data) { try { const c = localStorage.getItem("wc_cache"); if (c) { st.data = JSON.parse(c); st.offline = true; } } catch (e2) {} }
+    }
+    if (st.char && st.data && !st.data.chars.some((c) => c.key === st.char)) st.char = "";
+    return render();
+  }
+  try {
+    const res = await fetch("api/calendar.json" + (token ? "?t=" + encodeURIComponent(token) : ""), { cache: "no-store" });
+    if (res.status === 401) throw new Error("접속 권한이 없어요. PC 프로그램의 '모바일 연동'에서 QR 코드를 다시 찍어 열어 주세요.");
+    const body = await res.json();
+    if (!res.ok) throw new Error(body.error || ("서버 오류 " + res.status));
+    st.data = body; st.error = null; st.offline = false;
+    try { localStorage.setItem("wc_cache", JSON.stringify(body)); } catch (e) {}
+  } catch (e) {
+    st.error = e.message || String(e);
+    if (!st.data) { try { const c = localStorage.getItem("wc_cache"); if (c) { st.data = JSON.parse(c); st.offline = true; } } catch (e2) {} }
+    else st.offline = true;
+    if (st.offline && /fetch|network|load/i.test(st.error)) st.error = "PC 프로그램에 연결하지 못했어요. 마지막으로 받은 내용을 보여 드려요.";
+  }
+  if (st.char && st.data && !st.data.chars.some((c) => c.key === st.char)) st.char = "";
+  render();
+}
+
+/* ---------- 카드 ---------- */
+// 내 캐릭터: 게임과 같은 "이름(상태)" — 수락한 캐릭터 먼저, 응답 안 한 캐릭터는 회색
+function charsLine(ev) {
+  return mineOf(ev).map((c, i) => ({ c, i })).sort((a, b) =>
+    (CHAR_ORDER[kindOf(a.c.status)] - CHAR_ORDER[kindOf(b.c.status)]) || (a.i - b.i))
+    .map(({ c }) => { const k = kindOf(c.status), st_ = STATUS[c.status] || "?";
+      return k === "pending" ? `<span class="c" style="color:var(--pname)">${esc(c.name)}(${st_})</span>`
+        : `<span class="c">${classSpan(c.name, c.class)}<span style="color:${KINDC[k]}">(${st_})</span></span>`; }).join("");
+}
+function acceptedCount(ev) { return ev.roster ? ev.roster.filter((p) => kindOf(p.s) === "accept").length : null; }
+function tagList(ev) {
+  return [["잠김", ev.locked], ["겹침", ev.overlap], ["난이도 확인", ev.diffWarn], ["메모", ev.memo]].filter((x) => x[1]).map((x) => x[0]);
+}
+function tags(ev) {          // 상세 화면용 (테두리 있는 표시)
+  return tagList(ev).map((t) => `<span class="tag" style="color:${TAGC[t]};border-color:${TAGC[t]}55">${t}</span>`).join("");
+}
+// 게임 오른쪽 패널의 카드와 같은 배치
+//  [띠] [날짜] 21:00  제목(내 응답 색)          잠김 메모
+//              신화  공대 수락 8/20               2일 후
+//              수도잠탱이(확정) 기사잠탱이(초대됨)
+function cardHtml(ev, showDate) {
+  const d = diffInfo(ev), k = myKind(ev), cnt = acceptedCount(ev), rt = relTime(ev), dt = evDate(ev), wd = dt.getDay();
+  const count = cnt != null ? `<span>공대 수락 <b style="color:${ev.target ? (cnt >= ev.target ? KINDC.accept : KINDC.tentative) : "var(--text)"}">${cnt}${ev.target ? "/" + ev.target : "명"}</b></span>` : "";
+  return `<div class="card" data-key="${esc(ev.key)}" style="border-left-color:${d.color}">
+    ${showDate ? `<div class="dt"><b>${dt.getMonth() + 1}/${dt.getDate()}</b><span style="${wd === 0 ? "color:#ff6060" : wd === 6 ? "color:#70a0ff" : ""}">${WD[wd]}</span></div>` : ""}
+    <div class="bd"><div class="t"><span class="tm">${evTime(ev)}</span><span class="name" style="color:${KINDC[k]}">${esc(ev.title)}</span>
+      ${tagList(ev).map((t) => `<span class="tg" style="color:${TAGC[t]}">${t}</span>`).join("")}</div>
+    <div class="meta">${d.name ? `<span class="df" style="color:${d.color}">${d.name}</span>` : ""}${count}<span class="rel" style="color:${rt.c === "var(--text)" ? "#9e9eb3" : rt.c}">${rt.t}</span></div>
+    <div class="chars">${charsLine(ev)}</div></div></div>`;
+}
+
+/* ---------- 요약 (맨 위) ---------- */
+function heroHtml() {
+  const t = Date.now();
+  const base = allEvents().filter((e) => !st.char || e.mine.some((c) => c.char === st.char));
+  const upcoming = base.filter((e) => evDate(e) > t - 4 * 3600e3).sort((a, b) => evDate(a) - evDate(b));
+  const next = upcoming.find(joining) || upcoming[0];
+  const need = base.filter(needsReply).length;
+  const weekEnd = t + 7 * 86400e3;
+  const joinWeek = base.filter((e) => joining(e) && evDate(e) > t && evDate(e) < weekEnd).length;
+  let main = '<div class="when muted">다가오는 일정이 없어요</div>';
+  if (next) {
+    const d = diffInfo(next), rt = relTime(next), dt = evDate(next), lab = dayLabel(next.date);
+    main = `<div class="main" data-key="${esc(next.key)}"><span class="ttl" style="color:${KINDC[myKind(next)]}">${esc(next.title)}</span>${d.name ? `<span class="chip" style="background:${d.color}">${d.name}</span>` : ""}</div>
+      <div class="when">${lab ? `<b style="color:var(--gold)">${lab}</b> ` : ""}${dt.getMonth() + 1}/${dt.getDate()}(${WD[dt.getDay()]}) ${evTime(next)} · <span style="color:${rt.c}">${rt.t}</span></div>`;
+  }
+  return `<div class="hero"><div class="lab"><span>${joining(next || { mine: [] }) ? "다음 참가 일정" : "다음 일정"}</span>${st.char ? `<b>${esc((st.data.chars.find((c) => c.key === st.char) || {}).name || "")}</b>` : ""}</div>${main}
+    <div class="stats">
+      <div class="stat" data-go="need"><div class="v" style="color:${need ? KINDC.tentative : "var(--text)"}">${need}</div><div class="k">응답 필요</div></div>
+      <div class="stat" data-go="join"><div class="v" style="color:${KINDC.accept}">${joinWeek}</div><div class="k">7일 안 참가</div></div>
+      <div class="stat" data-go="chars"><div class="v">${st.data.chars.length}</div><div class="k">내 캐릭터</div></div>
+    </div></div>`;
+}
+
+/* ---------- 달력 ---------- */
+function renderCalendar() {
+  const { year, month } = st;
+  const first = new Date(year, month - 1, 1).getDay();
+  const days = new Date(year, month, 0).getDate();
+  const tk = todayKey();
+  let cells = "";
+  for (let i = 0; i < first; i++) cells += '<div class="cell empty"></div>';
+  for (let d = 1; d <= days; d++) {
+    const key = dkey(year, month, d);
+    const evs = shown().filter((e) => e.date === key).sort((a, b) => evDate(a) - evDate(b));
+    const wd = (first + d - 1) % 7;
+    const need = evs.some(needsReply);
+    // 게임 칸과 같은 두 줄: 시간(내 응답 색) / 수락한 내 캐릭터(직업 색, 없으면 회색 '미수락')
+    const lines = evs.slice(0, 2).map((e) => { const di = diffInfo(e), k = myKind(e);
+      const acc = mineOf(e).filter((c) => kindOf(c.status) === "accept");
+      const who = acc.length ? `<span style="color:${CLASS_COLOR[acc[0].class] || "#ddd"}">${esc(acc[0].name)}</span>${acc.length > 1 ? "+" + (acc.length - 1) : ""}`
+        : `<span style="color:var(--pname)">미수락</span>`;
+      return `<div class="ev${k === "decline" ? " dec" : ""}" style="border-color:${di.color};background:${di.name ? di.color + "33" : "rgba(255,255,255,.07)"};color:${KINDC[k]}">${evTime(e)}<i>${who}</i></div>`; }).join("");
+    cells += `<div class="cell${key === tk ? " today" : ""}${key === st.sel ? " sel" : ""}${key < tk ? " past" : ""}${wd === 0 ? " sun" : wd === 6 ? " sat" : ""}" data-date="${key}">
+      <div class="n"><span>${d}</span>${need ? '<span class="dot" title="응답 필요"></span>' : ""}</div>${lines}${evs.length > 2 ? `<div class="more">+${evs.length - 2}</div>` : ""}</div>`;
+  }
+  const inMonth = st.sel && st.sel.slice(0, 7) === dkey(year, month, 1).slice(0, 7);
+  const sel = inMonth ? st.sel : null;
+  const selEvs = sel ? shown().filter((e) => e.date === sel).sort((a, b) => evDate(a) - evDate(b)) : [];
+  let selHtml = '<div class="empty-msg">날짜를 눌러 일정을 확인하세요</div>';
+  if (sel) {
+    const dt = new Date(sel + "T00:00:00"), lab = dayLabel(sel);
+    selHtml = `<h2>${dt.getMonth() + 1}월 ${dt.getDate()}일 (${WD[dt.getDay()]})${lab ? ` <small>${lab}</small>` : ""}</h2>`
+      + (selEvs.length ? selEvs.map((e) => cardHtml(e)).join("") : '<div class="empty-msg">이 날은 일정이 없어요</div>');
+  }
+  $("#main").innerHTML = heroHtml() + `<div class="weekdays">${[...WD].map((x) => `<div>${x}</div>`).join("")}</div>
+    <div class="grid" id="grid">${cells}</div><div class="swipehint">달력을 좌우로 밀면 달이 바뀌어요</div>${selHtml}
+    <div class="legend">칸의 시간 색: 왼쪽 띠 = 난이도(<span style="color:var(--mythic)">신화</span> <span style="color:var(--heroic)">영웅</span> <span style="color:var(--normal)">일반</span>), 글자 = 내 응답(<span style="color:${KINDC.accept}">수락</span> <span style="color:${KINDC.tentative}">미정</span> <span style="color:${KINDC.decline}">거절</span> <span style="color:${KINDC.pending}">응답 없음</span>) · <span style="color:var(--tentative)">●</span> 응답이 필요한 날</div>`;
+  bindSwipe();
+}
+
+/* ---------- 다가오는 일정 ---------- */
+function renderList() {
+  const tk = todayKey();
+  const evs = shown().filter((e) => e.date >= tk && evDate(e) > Date.now() - 4 * 3600e3).sort((a, b) => evDate(a) - evDate(b));
+  let html = heroHtml();
+  if (!evs.length) { $("#main").innerHTML = html + `<div class="empty-msg">${st.kind === "need" ? "응답할 일정이 없어요 👍" : "조건에 맞는 일정이 없어요"}</div>`; return; }
+  // 게임의 '다가오는 일정' 탭처럼 날짜 칸이 붙은 카드를 이어서 보여 줌
+  html += `<h2>다가오는 일정 <small>${evs.length}개</small></h2>` + evs.map((e) => cardHtml(e, true)).join("");
+  $("#main").innerHTML = html;
+}
+
+/* ---------- 캐릭터 ---------- */
+function renderChars() {
+  const t = Date.now();
+  const chars = st.data.chars.slice().sort((a, b) => String(a.name).localeCompare(String(b.name), "ko"));
+  let html = `<h2>내 캐릭터 <small>${chars.length}명 · 누르면 그 캐릭터 일정만 봐요</small></h2>`;
+  for (const c of chars) {
+    const evs = allEvents().filter((e) => evDate(e) > t - 4 * 3600e3 && e.mine.some((m) => m.char === c.key)).sort((a, b) => evDate(a) - evDate(b));
+    const st_ = (e) => kindOf((e.mine.find((m) => m.char === c.key) || {}).status);
+    const join = evs.filter((e) => st_(e) === "accept"), need = evs.filter((e) => st_(e) === "pending");
+    const next = join[0] || evs[0];
+    const up = ago(c.updated);
+    html += `<div class="char" data-char="${esc(c.key)}"><div class="top"><b>${classSpan(c.name, c.class)}</b><span class="upd${up.old ? " old" : ""}">${up.t}</span></div>
+      <div class="nums"><span>참가 <b style="color:${KINDC.accept}">${join.length}</b></span><span>응답 필요 <b style="color:${need.length ? KINDC.tentative : "var(--text)"}">${need.length}</b></span><span>전체 <b>${evs.length}</b></span></div>
+      ${next ? `<div class="next"><span class="muted">다음:</span> ${(() => { const dt = evDate(next); return `${dt.getMonth() + 1}/${dt.getDate()}(${WD[dt.getDay()]}) ${evTime(next)}`; })()} <span style="color:${KINDC[st_(next)]}">${esc(next.title)}</span></div>` : '<div class="next muted">다가오는 일정 없음</div>'}</div>`;
+  }
+  html += `<div class="legend">캐릭터의 일정은 그 캐릭터로 게임에 접속했을 때만 갱신돼요. <span style="color:var(--tentative)">3일 넘게 갱신되지 않은 캐릭터</span>는 주황색으로 표시돼요.</div>`;
+  $("#main").innerHTML = html;
+}
+
+/* ---------- 전체 그리기 ---------- */
+function statusLine() {
+  const d = st.data;
+  if (!d) return st.error ? "" : "불러오는 중…";
+  const upd = Math.max(0, ...d.chars.map((c) => c.updated || 0));
+  const t = upd ? new Date(upd * 1000) : null;
+  const when = t ? `${t.getMonth() + 1}/${t.getDate()} ${pad(t.getHours())}:${pad(t.getMinutes())}` : "알 수 없음";
+  let drive = "";
+  if (GAS && d.driveUpdated) { const u = new Date(d.driveUpdated); drive = ` · 드라이브 ${u.getMonth() + 1}/${u.getDate()} ${pad(u.getHours())}:${pad(u.getMinutes())} 저장`; }
+  return `게임 데이터 ${when} 기준${drive}${st.offline ? ' · <b>오프라인 (마지막 저장본)</b>' : ""}`;
+}
+function render() {
+  const titles = { cal: `${st.year}년 ${st.month}월`, list: "다가오는 일정", chars: "내 캐릭터" };
+  $("#title").textContent = titles[st.tab];
+  for (const id of ["#prev", "#next", "#today"]) $(id).style.visibility = st.tab === "cal" ? "visible" : "hidden";
+  $("#status").innerHTML = statusLine();
+  $("#msg").innerHTML = st.error ? `<div class="err">${esc(st.error)}</div>` : "";
+  $("#tabCal").classList.toggle("on", st.tab === "cal");
+  $("#tabList").classList.toggle("on", st.tab === "list");
+  $("#tabChars").classList.toggle("on", st.tab === "chars");
+  renderFilters();
+  if (!st.data) { $("#main").innerHTML = ""; return; }
+  $("#needBadge").dataset.n = allEvents().filter(needsReply).length;
+  if (st.tab === "cal") renderCalendar(); else if (st.tab === "list") renderList(); else renderChars();
+}
+
+/* ---------- 상세 ---------- */
+let curEv = null;
+function rosterHtml(ev) {
+  const s = { accept: 0, tentative: 0, decline: 0, pending: 0 };
+  const list = ev.roster || [];
+  for (const p of list) s[kindOf(p.s)]++;
+  const f = st.rosterFilter;
+  const segBtn = (v, label, n, color) => `<button data-rf="${v}" class="${f === v ? "on" : ""}"${color ? ` style="color:${color}"` : ""}>${label}<b>${n}</b></button>`;
+  const total = list.length || 1;
+  const bar = ["accept", "tentative", "pending", "decline"].map((k) => `<i style="width:${s[k] / total * 100}%;background:${KINDC[k]}"></i>`).join("");
+  const filtered = list.filter((p) => f === "all" || kindOf(p.s) === f)
+    .sort((a, b) => ((PRIORITY[a.s] || 9) - (PRIORITY[b.s] || 9)) || ((b.score || 0) - (a.score || 0)) || String(a.n).localeCompare(String(b.n), "ko"));
+  const groups = [["T", "탱커"], ["H", "힐러"], ["D", "딜러"], ["?", "역할 모름"]];
+  let gh = "";
+  for (const [code, label] of groups) {
+    const ps = filtered.filter((p) => (ROLE[p.role] ? p.role : "?") === code);
+    if (!ps.length) continue;
+    const acc = ps.filter((p) => kindOf(p.s) === "accept");
+    const sc = acc.filter((p) => p.score != null);
+    const avg = sc.length ? sc.reduce((a, p) => a + p.score, 0) / sc.length : null;
+    gh += `<div class="group"><div class="gh"><span style="color:${ROLE[code] ? ROLE[code][1] : "var(--muted)"}">${label}</span><span class="muted">${acc.length}명 수락${ps.length > acc.length ? ` · ${ps.length}명 중` : ""}</span>
+      ${avg != null ? `<span class="avg">평균 <b style="color:${parseColor(avg)}">${avg.toFixed(1)}</b></span>` : ""}</div>
+      ${ps.map((p) => { const [n, r] = shortName(p.n); const kk = kindOf(p.s);
+        return `<div class="row"><div class="nm">${classSpan(n, p.c)}${r ? ` <small>${esc(r)}</small>` : ""}${p.m === "MODERATOR" || p.m === "CREATOR" ? ' <span style="color:var(--gold)">★</span>' : ""}</div>
+          <div class="sc" style="color:${p.score != null ? parseColor(p.score) : "#555"}">${p.score != null ? p.score.toFixed(1) : "-"}${p.scoreFrom ? '<span style="color:var(--tentative)">*</span>' : ""}</div>
+          <div class="st" style="color:${KINDC[kk]}">${STATUS[p.s] || "?"}</div></div>`; }).join("")}</div>`;
+  }
+  return `<div class="seg">${segBtn("all", "전체", list.length)}${segBtn("accept", "수락", s.accept, KINDC.accept)}${segBtn("tentative", "미정", s.tentative, KINDC.tentative)}${segBtn("pending", "응답 없음", s.pending)}${segBtn("decline", "거절", s.decline, KINDC.decline)}</div>
+    <div class="bar2">${bar}</div>${gh || '<div class="empty-msg">해당하는 사람이 없어요</div>'}`;
+}
+function classHtml(ev) {
+  const cc = {};
+  for (const p of ev.roster || []) if (kindOf(p.s) === "accept" && p.c) cc[p.c] = (cc[p.c] || 0) + 1;
+  const have = Object.entries(cc).sort((a, b) => b[1] - a[1]).map(([c, n]) => `<span style="color:${CLASS_COLOR[c]}">${CLASS_KO[c] || c} ${n}</span>`).join("");
+  const miss = ev.diff ? ALL_CLASSES.filter((c) => !cc[c]) : [];
+  return `${have ? `<div class="info muted">수락한 직업</div><div class="classes">${have}</div>` : ""}
+    ${miss.length ? `<div class="info" style="color:var(--decline)">빠진 직업 ${miss.length}개</div><div class="classes">${miss.map((c) => `<span class="miss" style="color:${CLASS_COLOR[c]}">${CLASS_KO[c]}</span>`).join("")}</div>`
+      : (ev.diff && ev.roster ? `<div class="info" style="color:var(--accept)">모든 직업이 1명 이상이에요</div>` : "")}`;
+}
+function namesFor(ev, kinds) {
+  return (ev.roster || []).filter((p) => kinds.includes(kindOf(p.s))).map((p) => shortName(p.n)[0]);
+}
+function copyMsg(ev, kind) {
+  const dt = evDate(ev);
+  const when = `${dt.getMonth() + 1}/${dt.getDate()}(${WD[dt.getDay()]}) ${evTime(ev)}`;
+  if (kind === "pending") {
+    const n = namesFor(ev, ["pending"]);
+    if (!n.length) return toast("응답 안 한 사람이 없어요");
+    copyText(`[${when} ${ev.title}] 아직 응답 안 하신 분: ${n.join(", ")}\n게임 달력에서 수락/거절 부탁드려요!`);
+  } else {
+    const n = namesFor(ev, ["accept"]);
+    copyText(`[${when} ${ev.title}] 수락 ${n.length}명${ev.target ? "/" + ev.target : ""}: ${n.join(", ")}`);
+  }
+}
+function openDetail(key) {
+  const ev = allEvents().find((e) => e.key === key); if (!ev) return;
+  curEv = ev;
+  const d = diffInfo(ev), k = myKind(ev), dt = evDate(ev), rt = relTime(ev);
+  const mine = ev.mine.map((c, i) => ({ c, i })).sort((a, b) => (CHAR_ORDER[kindOf(a.c.status)] - CHAR_ORDER[kindOf(b.c.status)]) || (a.i - b.i))
+    .map(({ c }) => `${classSpan(c.name, c.class)} <span style="color:${KINDC[kindOf(c.status)]}">${STATUS[c.status] || "?"}</span>`).join("<br>");
+  const cnt = acceptedCount(ev);
+  let target = "";
+  if (ev.target && cnt != null) {
+    const short = ev.target - cnt;
+    target = `<span class="pill" style="color:${short > 0 ? KINDC.decline : short < 0 ? KINDC.tentative : KINDC.accept}">목표 ${ev.target}명 · 수락 ${cnt}명 · ${short > 0 ? "부족 " + short + "명" : short < 0 ? "초과 " + -short + "명" : "인원 충족"}</span>`;
+  }
+  const scored = (ev.roster || []).filter((p) => kindOf(p.s) === "accept" && p.score != null);
+  const avg = scored.length ? scored.reduce((a, p) => a + p.score, 0) / scored.length : null;
+  $("#panel").style.borderTopColor = d.color;
+  $("#panel").innerHTML = `<div class="grab"></div>
+    <div class="head"><h3 style="color:${KINDC[k]}">${esc(ev.title)}</h3>${d.name ? `<span class="chip" style="background:${d.color};margin-top:4px">${d.name}</span>` : ""}<button id="close">닫기</button></div>
+    <div class="badges">${tags(ev)}<span class="pill" style="color:${rt.c}">${rt.t}</span></div>
+    <div class="kv"><div>일시</div><div>${dt.getMonth() + 1}월 ${dt.getDate()}일 (${WD[dt.getDay()]}) ${evTime(ev)}</div>
+      ${ev.label ? `<div>장소</div><div>${esc(ETYPE[ev.etype] || "")} - ${esc(ev.label)}</div>` : ""}
+      ${ev.creator ? `<div>만든 캐릭터</div><div>${esc(ev.creator)}</div>` : ""}
+      <div>내 캐릭터</div><div>${mine}</div></div>
+    ${ev.desc ? `<h2>초청 메모</h2><div class="box">${esc(ev.desc)}</div>` : ""}
+    ${ev.memo ? `<h2>내 개인 메모</h2><div class="box">${esc(ev.memo)}</div>` : ""}
+    ${ev.roster ? `<h2>공대 <small>${ev.roster.length}명 초대</small></h2>
+      <div class="badges">${target}${ev.diff ? `<span class="pill">${d.name} 평균 ${avg != null ? `<b style="color:${parseColor(avg)}">${avg.toFixed(1)}</b>` : "-"} · 로그 ${scored.length}/${cnt}명</span>` : ""}</div>
+      ${ev.logBasis ? `<div class="info muted">로그 기준: ${esc(ev.logBasis)} ${d.name || ""}${ev.logManual ? ' <span style="color:var(--gold)">(수동 지정)</span>' : ""}</div>` : ""}
+      ${ev.diffWarn ? `<div class="warn">! ${esc(ev.diffWarn)} <span class="dim">(게임 안 세부 창의 '기준 지정'으로 바로잡을 수 있어요)</span></div>` : ""}
+      ${(ev.roster || []).some((p) => p.scoreFrom) ? `<div class="warn"><b>*</b> 이 레이드 점수가 없어 다른 레이드 점수로 대신 보여 주는 사람이에요.</div>` : ""}
+      <div class="actions"><button data-copy="pending">응답 안 한 사람 복사</button><button data-copy="accept">수락 명단 복사</button></div>
+      <div id="rosterBox">${rosterHtml(ev)}</div>
+      ${classHtml(ev)}
+      ${ev.rosterSavedAt ? `<div class="legend">참가자 정보는 ${new Date(ev.rosterSavedAt * 1000).toLocaleString("ko-KR")}에 저장된 내용이에요.</div>` : ""}`
+      : '<div class="empty-msg">이 일정의 참가자 정보가 아직 저장되지 않았어요.<br>게임에서 이 일정을 한 번 열어 보면 저장돼요.</div>'}`;
+  $("#sheet").classList.add("open");
+  $("#panel").scrollTop = 0;
+  $("#close").onclick = closeDetail;
+}
+function closeDetail() { $("#sheet").classList.remove("open"); curEv = null; st.rosterFilter = "all"; }
+
+/* ---------- 이벤트 ---------- */
+function shiftMonth(d) { st.month += d; if (st.month < 1) { st.month = 12; st.year--; } if (st.month > 12) { st.month = 1; st.year++; } st.sel = null; render(); }
+function bindSwipe() {
+  const g = $("#grid"); if (!g) return;
+  let x0 = null, y0 = null;
+  g.addEventListener("touchstart", (e) => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }, { passive: true });
+  g.addEventListener("touchend", (e) => {
+    if (x0 == null) return;
+    const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0;
+    x0 = null;
+    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) shiftMonth(dx < 0 ? 1 : -1);
+  }, { passive: true });
+}
+function setTab(t) { st.tab = t; saveView(); window.scrollTo(0, 0); render(); }
+$("#prev").onclick = () => shiftMonth(-1);
+$("#next").onclick = () => shiftMonth(1);
+$("#today").onclick = () => { const t = new Date(); st.year = t.getFullYear(); st.month = t.getMonth() + 1; st.sel = todayKey(); render(); };
+$("#tabCal").onclick = () => setTab("cal");
+$("#tabList").onclick = () => setTab("list");
+$("#tabChars").onclick = () => setTab("chars");
+$("#tabRefresh").onclick = () => { $("#status").textContent = "새로고침 중…"; load().then(() => toast("새로고침했어요")); };
+$("#filters").onclick = (e) => {
+  const b = e.target.closest("button[data-g]"); if (!b) return;
+  st[b.dataset.g] = b.dataset.v; saveView(); render();
+};
+$("#main").onclick = (e) => {
+  const card = e.target.closest("[data-key]"); if (card) return openDetail(card.dataset.key);
+  const go = e.target.closest("[data-go]");
+  if (go) {
+    if (go.dataset.go === "chars") return setTab("chars");
+    st.kind = go.dataset.go; saveView(); return setTab("list");
+  }
+  const ch = e.target.closest("[data-char]");
+  if (ch) { st.char = ch.dataset.char; st.kind = "all"; saveView(); return setTab("list"); }
+  const cell = e.target.closest(".cell[data-date]"); if (cell) { st.sel = cell.dataset.date; render(); }
+};
+$("#sheet").onclick = (e) => {
+  if (e.target.id === "sheet") return closeDetail();
+  const rf = e.target.closest("[data-rf]");
+  if (rf && curEv) { st.rosterFilter = rf.dataset.rf; $("#rosterBox").innerHTML = rosterHtml(curEv); return; }
+  const cp = e.target.closest("[data-copy]");
+  if (cp && curEv) copyMsg(curEv, cp.dataset.copy);
+};
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeDetail(); });
+document.addEventListener("visibilitychange", () => { if (!document.hidden) load(); });
+setInterval(load, GAS ? 300000 : 60000);   // 드라이브 모드는 5분마다
+
+st.sel = todayKey();
+load();
+</script>
+</body>
+</html>
