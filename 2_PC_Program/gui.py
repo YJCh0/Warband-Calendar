@@ -61,7 +61,7 @@ class MainWindow:
     def __init__(self, root, app, quit_cb, minimized=False):
         self.root, self.app, self.quit_cb = root, app, quit_cb
         self.F = pick_font()
-        root.title("Warband Calendar Companion")
+        root.title(T("Warband Calendar"))
         root.geometry("1280x820")
         root.minsize(1000, 680)
         root.configure(bg=BG)
@@ -106,7 +106,7 @@ class MainWindow:
         side = tk.Frame(self.root, bg=PANEL, width=224)
         side.pack(side="left", fill="y")
         side.pack_propagate(False)
-        self.label(side, "⚔ Warband Calendar", 12, "#ffb04d", True, bg=PANEL).pack(fill="x", padx=16, pady=(20, 18))
+        self.label(side, "⚔ " + T("Warband Calendar"), 12, "#ffb04d", True, bg=PANEL).pack(fill="x", padx=16, pady=(20, 18))
         for key, text in (("home", T("🏠  Get started")), ("cal", T("📅  Calendar")), ("logs", T("📊  Log scores")), ("phone", T("📱  Mobile")), ("set", T("⚙  Settings"))):
             b = tk.Button(side, text=text, command=lambda k=key: self.show(k), font=self.font(11), anchor="w", relief="flat", bd=0,
                           bg=PANEL, fg=MUTED, activebackground="#232c52", activeforeground=FG, padx=18, pady=10, cursor="hand2", highlightthickness=0)

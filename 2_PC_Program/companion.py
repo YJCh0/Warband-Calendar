@@ -902,7 +902,7 @@ def main(argv=None):
                 import tkinter
                 from tkinter import messagebox
                 r = tkinter.Tk(); r.withdraw()
-                messagebox.showinfo("Warband Calendar", msg)
+                messagebox.showinfo(T("Warband Calendar"), msg)
                 r.destroy()
             except Exception:
                 pass
@@ -959,7 +959,7 @@ if __name__ == "__main__":
             import tkinter
             from tkinter import messagebox
             r = tkinter.Tk(); r.withdraw()
-            messagebox.showerror("Warband Calendar", T("The program ran into an error.\nDetails were written to:\n") + os.path.join(appdir(), "app.log"))
+            messagebox.showerror(T("Warband Calendar"), T("The program ran into an error.\nDetails were written to:\n") + os.path.join(appdir(), "app.log"))
         except Exception:
             pass
         raise

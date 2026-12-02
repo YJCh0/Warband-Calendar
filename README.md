@@ -2,7 +2,7 @@
 
 **English** | [한국어](README.ko.md)
 
-A World of Warcraft (retail) add-on that shows the calendar invites of **every character on your account** in one place, and lets you manage responses, notes, alerts and Warcraft Logs scores.
+A World of Warcraft (retail) add-on (Korean name: 전투부대 달력) that shows the calendar invites of **every character on your account** in one place, and lets you manage responses, notes, alerts and Warcraft Logs scores.
 It has two parts: the in-game add-on and a **PC program** that runs on your computer (log score sync, mobile access, updates).
 
 > The logic was verified against a mock WoW API. If something behaves differently in the real game, see [Troubleshooting](#troubleshooting) and let us know.

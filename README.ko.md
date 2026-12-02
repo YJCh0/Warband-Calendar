@@ -1,4 +1,4 @@
-# Warband Calendar (전쟁무리 달력)
+# 전투부대 달력 (Warband Calendar)
 
 [English](README.md) | **한국어**
 

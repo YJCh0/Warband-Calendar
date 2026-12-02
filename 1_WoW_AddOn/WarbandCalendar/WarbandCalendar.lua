@@ -259,7 +259,8 @@ local KO = { -- English -> Korean
     ["Upcoming"] = "다가오는 일정",
     ["Usage: /wcal alert lead 60 10  (alert N minutes before start)"] = "사용법: /wcal alert lead 60 10  (시작 N분 전에 알림)",
     ["Usage: /wcal scale 1.2  (0.6 - 2.0)"] = "사용법: /wcal scale 1.2  (0.6 ~ 2.0)",
-    ["Warband Calendar settings"] = "Warband Calendar 설정",
+    ["Warband Calendar"] = "전투부대 달력",
+    ["Warband Calendar settings"] = "전투부대 달력 설정",
     ["Wed"] = "수",
     ["Weekly copy finished: %d week(s) created"] = "매주 복사를 마쳤어요: %d주 성공",
     ["Weekly copy: week %d/%d..."] = "매주 복사 %d/%d주차...",
@@ -643,7 +644,7 @@ function LG.Score(sc, wd, zoneId)
     if be then return be, bid, true end
 end
 
-local function Say(msg) print("|cffffd100[Warband Calendar]|r " .. msg) end
+local function Say(msg) print("|cffffd100[" .. T("Warband Calendar") .. "]|r " .. msg) end
 
 local SetMemo -- forward declaration (shared by the right panel and the detail window)
 local ToggleSettings -- forward declaration (defined in 'Settings window' below)
@@ -882,7 +883,7 @@ f:SetScript("OnDragStart", f.StartMoving)
 f:SetScript("OnDragStop", f.StopMovingOrSizing)
 f:SetFrameStrata("HIGH")
 f:Hide()
-if f.SetTitle then f:SetTitle("Warband Calendar") elseif f.TitleText then f.TitleText:SetText("Warband Calendar") end
+if f.SetTitle then f:SetTitle(T("Warband Calendar")) elseif f.TitleText then f.TitleText:SetText(T("Warband Calendar")) end
 tinsert(UISpecialFrames, "WarbandCalendarFrame") -- close with ESC
 
 -- dark opaque background (readability)
@@ -2200,7 +2201,7 @@ mm:SetScript("OnClick", function(self, button)
 end)
 mm:SetScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_LEFT")
-    GameTooltip:AddLine("Warband Calendar")
+    GameTooltip:AddLine(T("Warband Calendar"))
     GameTooltip:AddLine(T("Left-click: open/close calendar"), 1, 1, 1)
     GameTooltip:AddLine(T("Right-click: refresh"), 1, 1, 1)
     GameTooltip:AddLine(T("Shift+right-click: settings"), 1, 1, 1)

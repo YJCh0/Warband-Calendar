@@ -237,6 +237,7 @@ function relabel() {
   document.documentElement.lang = LANG;
   document.querySelectorAll("[data-t]").forEach((el) => { el.textContent = T(el.dataset.t); });
   $("#today").textContent = T("Today");
+  if (!st || !st.data) $("#title").textContent = T("Warband Calendar");
   $("#prev").setAttribute("aria-label", T("Previous month")); $("#next").setAttribute("aria-label", T("Next month"));
 }
 function setLang(l) { if (l && l !== LANG) { LANG = l; relabel(); } }
