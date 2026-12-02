@@ -401,7 +401,7 @@ WarbandCalendar-Companion/
 
 ## 업데이트 (GitHub 릴리스)
 
-새 버전은 GitHub 저장소 **[YJCh0/Warband-Calendar](https://github.com/YJCh0/Warband-Calendar/releases)** 의 *릴리스*로 내보내요. 프로그램은 켤 때와 6시간마다 최신 릴리스를 확인하고, 새 번호가 있으면 창 위쪽에 **"새 버전이 나왔어요 · 1.2 → 1.3"** 안내를 띄워요.
+새 버전은 GitHub 저장소 **[YJCh0/Warband-Calendar](https://github.com/YJCh0/Warband-Calendar/releases)** 의 *릴리스*로 내보내요. 프로그램은 켤 때와 6시간마다 최신 릴리스를 확인하고, 새 번호가 있으면 창 위쪽에 **"새 버전이 나왔어요 · 1.5 → 1.6"** 안내를 띄워요.
 
 **받는 사람 쪽**
 - exe 로 쓰는 경우: **지금 업데이트** → 새 exe 를 받아 스스로 바꾸고 다시 켜져요. 설정·로그 키·드라이브 설정은 그대로예요.
@@ -419,7 +419,7 @@ WarbandCalendar-Companion/
 
 **새 버전 내보내기 (매번)**
 1. 바뀐 파일을 저장소에 올려요 (**Add file → Upload files**, 같은 위치에 덮어쓰기).
-2. 오른쪽 **Releases → Draft a new release** → *Choose a tag* 에 `v1.3` 처럼 **지금보다 큰 번호**를 새로 입력 → 제목·바뀐 내용 적기 → **Publish release**.
+2. 오른쪽 **Releases → Draft a new release** → *Choose a tag* 에 `v1.6` 처럼 **지금보다 큰 번호**를 새로 입력 → 제목·바뀐 내용 적기 → **Publish release**.
 3. **Actions** 탭에서 "릴리스 빌드"가 돌아요 (5분쯤). 끝나면 릴리스에 `WarbandCalendar.exe` 와 `WarbandCalendar-Companion.zip` 이 붙어요. exe 가 붙은 다음에야 사람들에게 알림이 떠요.
    - 버전 번호는 태그에서 가져와 프로그램과 애드온(`.toc`)에 넣어 줘요. 코드의 번호를 직접 고칠 필요는 없어요.
    - 빨간 ✗ 로 실패하면 그 줄을 눌러 오류를 캡처해 주세요. 릴리스를 지우지 않고 **Re-run jobs** 로 다시 돌릴 수 있어요.
