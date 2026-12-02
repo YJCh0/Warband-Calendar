@@ -1,0 +1,9 @@
+Put the WarbandCalendar folder (inside this folder) into
+World of Warcraft\_retail_\Interface\AddOns\
+(The PC program's "Install add-on" button does this for you.)
+Do not put the 2_PC_Program folder into the game folder.
+
+이 안의 WarbandCalendar 폴더를 통째로
+World of Warcraft\_retail_\Interface\AddOns\ 에 넣으세요.
+(PC 프로그램의 "애드온 설치" 버튼을 누르면 자동으로 넣어 줘요.)
+2_PC_Program 폴더는 게임 폴더에 넣지 마세요.

@@ -1,8 +1,348 @@
 local ADDON = ...
-local DB -- ADDON_LOADED 이후 WarbandCalendarDB (계정 공용 저장소)
+
+-- Language: decided at ADDON_LOADED (saved setting, otherwise the game client language).
+-- The whole addon body (Main) runs after that, so every label is built in the right language.
+local LANG = "en"
+local KO = { -- English -> Korean
+    ["\nAttending: "] = "\n참가: ",
+    ["\n…and "] = "\n외 ",
+    ["  (font file path e.g. Fonts\\2002B.TTF, or a game font name e.g. GameFontNormal)"] = "  (글꼴 파일 경로 예: Fonts\\2002B.TTF, 또는 게임 글꼴 이름 예: GameFontNormal)",
+    ["  (title)"] = "  (제목)",
+    ["  |cff9a9aa8(bench)|r"] = "  |cff9a9aa8(후보)|r",
+    ["  |cffffd100(manual)|r"] = "  |cffffd100(수동 지정)|r",
+    ["  ·  bench %d"] = "  ·  후보 %d명",
+    [" (skipped %d week(s) too far from the viewed month — move to that month and copy again)"] = " (지금 보는 달에서 먼 %d주는 건너뜀 — 달을 넘긴 뒤 다시 복사하세요)",
+    [" added."] = "명을 추가했어요.",
+    [" event(s)"] = "개",
+    [" invite(s) will be sent one by one..."] = "명을 차례로 초대해요...",
+    [" min"] = "분 전",
+    [" min, "] = "분, ",
+    [" min|r"] = "분 후|r",
+    [" more event(s) at the same time|r"] = "개 더 있어요|r",
+    [" role"] = " 으로",
+    [" until start\nInvited: "] = " 후 시작\n초대받은 캐릭터: ",
+    [" |cff66ccff[tpl]|r"] = " |cff66ccff틀|r",
+    [" · not answered yet\nInvited: "] = " · 아직 응답하지 않았어요\n초대받은 캐릭터: ",
+    [" · title/location/time filled in"] = " · 제목/장소/시간도 채웠어요",
+    ["%d-%02d"] = "%d년 %d월",
+    ["%d-%02d-%02d  %02d:%02d"] = "%d년 %d월 %d일 %02d:%02d",
+    ["%d/%d"] = "%d월 %d일",
+    ["%d/%d  |cffff9f1a+%d|r"] = "%d월 %d일  |cffff9f1a+%d|r",
+    ["%dh %dm"] = "%d시간 %d분",
+    ["%dm"] = "%d분",
+    ["%ds"] = "%d초",
+    ["%s %d  %s %d  %s %d  |cffc9cdd8No reply %d|r  (total %d)"] = "%s %d  %s %d  %s %d  |cffc9cdd8응답없음 %d|r  (총 %d명)",
+    ["%s %d  (%s %d · %s %d · %s %d)"] = "%s %d명  (%s %d · %s %d · %s %d)",
+    ["%s - last synced %s"] = "%s - 마지막 동기화 %s",
+    ["%s => %s (difficulty ID %s)"] = "%s => %s (난이도 ID %s)",
+    ["%s avg %s  ·  logs %d/%d"] = "%s 평균 %s  ·  로그 %d/%d명",
+    ["%s ×%d  %s"] = "%s %d명 %s",
+    ["%s%s  |cff9a9aa8%d|r"] = "%s%s  |cff9a9aa8%d명|r",
+    ["%s%s  |cff9a9aa8all %d|r"] = "%s%s  |cff9a9aa8전원 %d|r",
+    ["%s%s  |cff9a9aa8main %d|r"] = "%s%s  |cff9a9aa8주전 %d|r",
+    ["'."] = "' 를 지웠어요.",
+    [")"] = " 후)",
+    ["+ New event"] = "+ 새 일정",
+    [", %d failed (week %s). Press 'Copy weekly' again to resume from the failed week."] = ", %d주 실패(%s주차). '주간 복사'를 다시 누르면 실패한 주부터 이어서 해요.",
+    ["11/2 20:00 Tuesday raid (Mythic)\nAttending: CharacterA, CharacterB"] = "11/2 20:00 화요 공대 (신화)\n참가: 캐릭터A, 캐릭터B",
+    ["A preset with that name already exists."] = "같은 이름의 프리셋이 이미 있어요.",
+    ["Accepted"] = "수락",
+    ["Add"] = "추가",
+    ["Add names (comma-separated, Name-Realm for other realms)"] = "이름 추가 (쉼표로 여러 명, 다른 서버는 이름-서버)",
+    ["Alarm"] = "알람",
+    ["Alert display time"] = "알림창 표시 시간",
+    ["Alert sound"] = "알림 소리",
+    ["Alert sound off"] = "알림 소리 끔",
+    ["Alert sound on"] = "알림 소리 켬",
+    ["Alerts before start: "] = "시작 전 알림: ",
+    ["Alerts for events you attend (N minutes before, comma-separated)"] = "참가 일정 알림 (시작 N분 전, 쉼표로 구분)",
+    ["Alerts for unanswered events (N minutes before)"] = "응답하지 않은 일정 알림 (시작 N분 전)",
+    ["Alerts off"] = "알림 끔",
+    ["Alerts on"] = "알림 켬",
+    ["Alerts: Off"] = "알림: 끔",
+    ["Alerts: On"] = "알림: 켬",
+    ["All"] = "전체",
+    ["All invites sent. (Already-invited players are skipped.)"] = "초대를 모두 보냈어요. (이미 초대된 사람은 무시돼요)",
+    ["Attending"] = "참가 예정",
+    ["Attending in the next 24 hours: "] = "앞으로 24시간 안의 참가 일정: ",
+    ["Back to automatic"] = "자동으로 되돌리기",
+    ["Background color"] = "배경색",
+    ["Background opacity"] = "배경 불투명도",
+    ["Black"] = "검정",
+    ["Bold"] = "굵은 글꼴",
+    ["Brown"] = "갈색",
+    ["Can't load the font: "] = "글꼴을 불러올 수 없어요: ",
+    ["Can't open the Blizzard calendar."] = "기본 달력을 열 수 없어요.",
+    ["Cancel"] = "취소",
+    ["Characters to invite (comma-separated · invited right after the event is created)"] = "초대할 캐릭터 (쉼표로 구분 · 새 일정을 만든 직후 자동으로 초대해요)",
+    ["Check the date and time. (month 1-12, day within the month, hour 0-23, minute 0-59)"] = "날짜와 시간을 확인해 주세요. (월 1~12, 일은 그 달의 일수, 시 0~23, 분 0~59)",
+    ["Classes (accepted): "] = "직업(수락): ",
+    ["Classic"] = "클래식",
+    ["Clear template"] = "틀 지우기",
+    ["Close"] = "닫기",
+    ["Confirm (counts as accepted)"] = "확정 (수락 처리)",
+    ["Confirmed"] = "확정",
+    ["Copy"] = "복사",
+    ["Copy '%s' every week for the next %s weeks, same weekday and time?\n(The copies are real events. The calendar handles one at a time, so this takes a moment.)"] = "'%s' 일정을 앞으로 %s주 동안 매주 같은 요일·시간에 복사할까요?\n(복사본이 실제 일정으로 만들어져요. 달력이 한 번에 하나씩만 처리해서 시간이 조금 걸려요)",
+    ["Copy weekly"] = "주간 복사",
+    ["Couldn't change the lock. WoW may have blocked it. Change it in the Blizzard calendar."] = "잠금을 바꾸지 못했어요. 와우가 막은 것일 수 있어요. 기본 달력에서 바꿔 주세요.",
+    ["Couldn't find the updated event. Refresh the calendar (right-click the minimap button)."] = "바뀐 일정을 달력에서 찾지 못했어요. 달력을 새로고침(미니맵 버튼 오른쪽 클릭)해 보세요.",
+    ["Couldn't save. WoW may have blocked the addon from saving events. Use 'Open in Blizzard calendar'."] = "저장하지 못했어요. 와우가 애드온의 일정 저장을 막은 것일 수 있어요. '기본 달력에서 열기'를 사용해 주세요.",
+    ["Create / edit event"] = "일정 만들기 / 수정",
+    ["Created by: "] = "만든 캐릭터: ",
+    ["Current expansion only: Off"] = "현재 확장팩만 보기: 끔",
+    ["Current expansion only: On"] = "현재 확장팩만 보기: 켬",
+    ["Custom   |cff888888"] = "사용자 지정   |cff888888",
+    ["Custom font file path (empty = default, Enter to apply)"] = "글꼴 파일 경로 직접 입력 (비우면 기본, 엔터로 적용)",
+    ["DPS"] = "딜",
+    ["Damage numbers"] = "데미지 글꼴",
+    ["Date (year / month / day)"] = "날짜 (년 / 월 / 일)",
+    ["Declined"] = "거절",
+    ["Delete"] = "삭제",
+    ["Delete this event?\n%s"] = "이 일정을 삭제할까요?\n%s",
+    ["Deleted preset '"] = "프리셋 '",
+    ["Description"] = "설명 (초청 메모)",
+    ["Difficulty in title: "] = "제목에서 읽은 난이도: ",
+    ["Difficulty mismatch · location %s / title %s"] = "난이도가 달라요 · 장소 %s / 제목 %s",
+    ["Drag: move"] = "드래그: 위치 이동",
+    ["Dungeon"] = "던전",
+    ["Each press cycles the difficulty colors.\nLeft-click: open calendar · right-click: close"] = "누를 때마다 난이도별 색이 바뀌어요.\n왼쪽 클릭: 달력 열기 · 오른쪽 클릭: 닫기",
+    ["Edit event"] = "일정 수정",
+    ["Enter a number of 0 or more."] = "0 이상의 숫자를 입력해 주세요.",
+    ["Enter a preset name."] = "프리셋 이름을 입력해 주세요.",
+    ["Enter a title."] = "제목을 입력해 주세요.",
+    ["Enter numbers, e.g. 1440, 180"] = "숫자를 입력해 주세요. 예: 1440, 180",
+    ["Enter numbers, e.g. 60, 10"] = "숫자를 입력해 주세요. 예: 60, 10",
+    ["Error: "] = "오류: ",
+    ["Event created. Opening its details in a moment."] = "새 일정을 만들었어요. 잠시 뒤 세부 창으로 이동해요.",
+    ["Event deleted."] = "일정을 삭제했어요.",
+    ["Event details"] = "일정 보기",
+    ["Event location: "] = "일정에 지정된 장소: ",
+    ["Event locked. The display updates in a moment."] = "일정을 잠갔어요. 잠시 뒤 표시가 바뀌어요.",
+    ["Event unlocked. The display updates in a moment."] = "잠금을 풀었어요. 잠시 뒤 표시가 바뀌어요.",
+    ["Event updated. Opening its details in a moment."] = "일정을 수정했어요. 잠시 뒤 세부 창으로 이동해요.",
+    ["Events are kept apart by event ID (default)"] = "일정 ID로 구분해서 따로 봐요 (기본)",
+    ["Events with the same title and time are merged (old behavior)"] = "제목·시간이 같은 일정을 하나로 합쳐서 봐요 (예전 방식)",
+    ["Everyone in the preset is already invited."] = "프리셋 인원이 모두 이미 초대돼 있어요.",
+    ["Fix basis"] = "기준 고치기",
+    ["Font size offset"] = "글자 크기 보정",
+    ["Fri"] = "금",
+    ["Game default"] = "게임 기본",
+    ["Gray"] = "회색",
+    ["Green"] = "녹색",
+    ["Healer"] = "힐",
+    ["Heroic"] = "영웅",
+    ["Invite"] = "초대",
+    ["Invite preset"] = "프리셋 인원 초대",
+    ["Invited"] = "초대됨",
+    ["Later"] = "나중에",
+    ["Left-click: open/close calendar"] = "왼쪽 클릭: 달력 열기/닫기",
+    ["Load preset"] = "프리셋 불러오기",
+    ["Loaded preset '%s'. %d to invite%s"] = "프리셋 '%s' 를 불러왔어요. 초대 %d명%s",
+    ["Lock"] = "잠금",
+    ["Log basis is automatic again (the event's location)."] = "로그 기준을 자동(일정에 지정된 장소)으로 되돌렸어요.",
+    ["Log basis set to '%s'."] = "로그 기준을 '%s' 로 정했어요.",
+    ["Log basis: "] = "로그 기준: ",
+    ["Log score basis"] = "로그 점수 기준",
+    ["Main"] = "주전",
+    ["Make moderator"] = "관리자 지정",
+    ["Meeting"] = "모임",
+    ["Members"] = "인원",
+    ["Minimal"] = "미니멀",
+    ["Minimap button hidden"] = "미니맵 버튼 숨김",
+    ["Minimap button shown"] = "미니맵 버튼 표시",
+    ["Modern"] = "모던",
+    ["Mon"] = "월",
+    ["Move to bench"] = "후보로 내리기",
+    ["Move to main"] = "주전으로 올리기",
+    ["Mythic"] = "신화",
+    ["Name"] = "이름",
+    ["Nameplates"] = "이름표 글꼴",
+    ["Navy"] = "남색",
+    ["Needs reply"] = "응답 필요",
+    ["Neon"] = "네온",
+    ["New invite"] = "새 일정 초대",
+    ["New preset"] = "새 프리셋",
+    ["New preset "] = "새 프리셋 ",
+    ["No role"] = "역할 없음",
+    ["No scores for this raid, showing %s scores"] = "이 레이드 점수가 없어 %s 점수로 보여 줘요",
+    ["Nobody accepted or is tentative, so nothing was saved."] = "수락·미정한 사람이 없어서 저장하지 않았어요.",
+    ["Nobody accepted, so nothing was saved."] = "수락한 사람이 없어서 저장하지 않았어요.",
+    ["None"] = "없음",
+    ["Normal"] = "일반",
+    ["Not signed up"] = "미신청",
+    ["Not supported by this client: "] = "이 클라이언트에서는 지원하지 않는 기능이에요: ",
+    ["Not your event, so it was only removed from your calendar."] = "내가 만든 일정이 아니라서 내 달력에서만 제거했어요.",
+    ["Note deleted."] = "메모를 삭제했어요.",
+    ["Note saved."] = "메모를 저장했어요.",
+    ["Off"] = "끔",
+    ["Open an event first."] = "먼저 일정을 열어 주세요.",
+    ["Open in Blizzard calendar"] = "기본 달력에서 열기",
+    ["Open preset manager"] = "프리셋 관리 열기",
+    ["Open the details of the event to copy first."] = "먼저 복사할 일정의 세부 창을 열어 주세요.",
+    ["Open the details of the event to delete first."] = "삭제할 일정의 세부 창을 먼저 열어 주세요.",
+    ["Open the details of the event to edit first."] = "먼저 수정할 일정의 세부 창을 열어 주세요.",
+    ["Open the details of the event to lock first."] = "잠글 일정의 세부 창을 먼저 열어 주세요.",
+    ["Other"] = "기타",
+    ["Out"] = "불참",
+    ["Out (counts as declined)"] = "불참 (거절 처리)",
+    ["Pick a location (difficulty) from the raid/dungeon list."] = "공격대/던전 목록에서 장소(난이도)를 눌러 골라 주세요.",
+    ["Pick a preset on the left or create a new one first."] = "먼저 왼쪽에서 프리셋을 고르거나 새로 만드세요.",
+    ["Pick a raid and difficulty from the list first."] = "목록에서 레이드와 난이도를 먼저 골라 주세요.",
+    ["Preview difficulty: "] = "미리보기 난이도: ",
+    ["Purple"] = "보라",
+    ["Raid"] = "공격대",
+    ["Raid / dungeon (click one in the list)"] = "공격대 / 던전 (목록에서 눌러 고르세요)",
+    ["Raid mismatch · location %s / title %s"] = "레이드가 달라요 · 장소 %s / 제목 %s",
+    ["Raid presets"] = "공대 프리셋",
+    ["Raid warning"] = "레이드 경고",
+    ["Ready check"] = "준비 확인",
+    ["Red"] = "빨강",
+    ["Reload"] = "다시 불러오기",
+    ["Remove moderator"] = "관리자 해제",
+    ["Repeat unanswered-event alerts (every N minutes, 0 = off)"] = "응답하지 않은 일정 반복 알림 (N분마다, 0이면 사용 안 함)",
+    ["Repeat weekly:"] = "매주 복사:",
+    ["Reset to defaults"] = "기본값으로 초기화",
+    ["Resuming: %d week(s) left to copy."] = "남은 %d주를 이어서 복사해요.",
+    ["Right-click: refresh"] = "오른쪽 클릭: 새로고침",
+    ["Roster saves: |cff6fdc8cAccepted + Tentative|r"] = "명단 저장 인원: |cff6fdc8c수락 + 미정|r",
+    ["Roster saves: |cffffd100Accepted only|r"] = "명단 저장 인원: |cffffd100수락만|r",
+    ["Sat"] = "토",
+    ["Save"] = "저장",
+    ["Save event template too: |cff6fdc8cOn|r"] = "일정 틀도 저장: |cff6fdc8c켬|r",
+    ["Save event template too: |cffff6060Off|r"] = "일정 틀도 저장: |cffff6060끔|r",
+    ["Save roster as preset"] = "이 명단을 프리셋으로",
+    ["Save this basis"] = "이 기준으로 저장",
+    ["Save this event's %s roster as a preset.\nPreset name (an existing preset with the same name is replaced):"] = "이 일정의 %s 명단을 프리셋으로 저장해요.\n프리셋 이름 (같은 이름이 있으면 명단을 바꿔요):",
+    ["Saved preset '%s'. %s"] = "프리셋 '%s' 를 저장했어요. %s",
+    ["Scale "] = "배율 ",
+    ["Selected day"] = "선택한 날",
+    ["Set basis"] = "기준 지정",
+    ["Settings"] = "설정",
+    ["Settings reset to defaults."] = "설정을 기본값으로 되돌렸어요.",
+    ["Shift+right-click: settings"] = "Shift+오른쪽 클릭: 설정",
+    ["Signed up"] = "신청",
+    ["Split main/bench: |cff6fdc8cOn|r"] = "주전/후보 나누기: |cff6fdc8c켬|r",
+    ["Split main/bench: |cffff6060Off|r"] = "주전/후보 나누기: |cffff6060끔|r",
+    ["Standby"] = "대기",
+    ["Starting soon (in "] = "일정 시작 임박 (",
+    ["Starting soon (in 50m)"] = "일정 시작 임박 (50분 후)",
+    ["Status: "] = "상태: ",
+    ["Sun"] = "일",
+    ["Synced characters: %d\nLog data: %s"] = "동기화된 캐릭터 %d명\n로그 데이터: %s",
+    ["Tank"] = "탱",
+    ["Target %d (%s)  Accepted %d  %s"] = "목표 %d명 (%s)  수락 %d명  %s",
+    ["Teal"] = "청록",
+    ["Template: %s%s%s"] = "일정 틀: %s%s%s",
+    ["Tentative"] = "미정",
+    ["Tentative (gray)"] = "미정(회색)",
+    ["Tentative / unknown difficulty"] = "미정 / 난이도 미확정",
+    ["Test alert"] = "알림 테스트",
+    ["Test alert ("] = "알림 테스트 (",
+    ["The language changes after reloading the UI. Reload now?"] = "언어는 UI를 다시 불러온 뒤 바뀌어요. 지금 다시 불러올까요?",
+    ["The saved font couldn't be loaded, so the default font is back: "] = "저장된 글꼴을 불러올 수 없어 기본 글꼴로 되돌렸어요: ",
+    ["The server doesn't seem to have your response yet. Check the status in the game calendar."] = "응답이 서버에 아직 반영되지 않은 것 같아요. 인게임 달력에서 상태를 확인해 주세요.",
+    ["Thu"] = "목",
+    ["Time (24h, hour : minute)"] = "시간 (24시간제, 시 : 분)",
+    ["Title"] = "제목",
+    ["To edit, the event's detail window must be open."] = "수정하려면 일정 세부 창을 열어 둔 상태여야 해요.",
+    ["To invite, that event's detail window must be open."] = "초대하려면 그 일정의 세부 창을 열어 둔 상태여야 해요.",
+    ["Today"] = "오늘",
+    ["Tue"] = "화",
+    ["Type"] = "종류",
+    ["UI font"] = "전체 UI 글꼴",
+    ["UI scale"] = "UI 크기 (배율)",
+    ["Unanswered event"] = "응답하지 않은 일정",
+    ["Unanswered: "] = "응답하지 않은 일정 ",
+    ["Unknown difficulty (gray)"] = "난이도 미확정(회색)",
+    ["Unlock"] = "잠금 해제",
+    ["Upcoming"] = "다가오는 일정",
+    ["Usage: /wcal alert lead 60 10  (alert N minutes before start)"] = "사용법: /wcal alert lead 60 10  (시작 N분 전에 알림)",
+    ["Usage: /wcal scale 1.2  (0.6 - 2.0)"] = "사용법: /wcal scale 1.2  (0.6 ~ 2.0)",
+    ["Warband Calendar settings"] = "Warband Calendar 설정",
+    ["Wed"] = "수",
+    ["Weekly copy finished: %d week(s) created"] = "매주 복사를 마쳤어요: %d주 성공",
+    ["Weekly copy: week %d/%d..."] = "매주 복사 %d/%d주차...",
+    ["Whisper"] = "귓속말",
+    ["With main/bench split you can invite 'main only' or 'everyone'.|r"] = "주전/후보를 나누면 '주전만 / 전원' 을 골라 초대할 수 있어요.|r",
+    ["Your events overlap"] = "응답한 일정이 겹쳐요",
+    ["accepted + tentative"] = "수락·미정",
+    ["d"] = "일 후",
+    ["h"] = "시간 후",
+    ["some %s scores"] = "일부 %s 점수",
+    ["weeks"] = "주",
+    ["|cff66ccffNote|r"] = "|cff66ccff메모|r",
+    ["|cff6fdc8cEvery class is covered|r"] = "|cff6fdc8c모든 직업이 1명 이상이에요|r",
+    ["|cff6fdc8cFull|r"] = "|cff6fdc8c인원 충족|r",
+    ["|cff6fdc8cIn progress|r"] = "|cff6fdc8c진행 중|r",
+    ["|cff777777(No description)|r"] = "|cff777777(작성된 메모가 없어요)|r",
+    ["|cff777777(No description, or not saved yet. Open the event once to save it.)|r"] = "|cff777777(작성된 메모가 없거나 아직 저장되지 않았어요. 일정을 한 번 열어 보면 저장돼요)|r",
+    ["|cff777777Average by role: log data needed|r"] = "|cff777777역할별 평균: 로그 데이터 필요|r",
+    ["|cff999999(Nothing matches. Try another difficulty filter or toggle 'Current expansion only'.)|r"] = "|cff999999(조건에 맞는 장소가 없어요. 난이도 필터나 '현재 확장팩만 보기'를 바꿔 보세요)|r",
+    ["|cff999999Last synced "] = "|cff999999마지막 동기화 ",
+    ["|cff999999Log basis: download score data first|r"] = "|cff999999로그 기준: 점수 데이터를 먼저 받아 오세요|r",
+    ["|cff999999No log data (WarbandCalendarData.lua)|r"] = "|cff999999로그 데이터 없음 (WarbandCalendarData.lua)|r",
+    ["|cff999999Not accepted|r"] = "|cff999999미수락|r",
+    ["|cff999999Unknown difficulty, so the log average can't be calculated|r"] = "|cff999999난이도를 알 수 없어 로그 평균을 계산할 수 없어요|r",
+    ["|cff999999Unknown raid|r"] = "|cff999999레이드 모름|r",
+    ["|cff999999none|r"] = "|cff999999없음|r",
+    ["|cff9a9aa8Create one with 'New preset' at the bottom left.|r"] = "|cff9a9aa8왼쪽 아래 '새 프리셋'으로 만들어 보세요.|r",
+    ["|cff9a9aa8Event template = title, raid, difficulty, time, description. Picking a preset for a new event fills them in. "] = "|cff9a9aa8일정 틀 = 제목·레이드·난이도·시간·설명. 새 일정에서 프리셋을 고르면 같이 채워져요. ",
+    ["|cff9a9aa8No events in this period|r"] = "|cff9a9aa8이 기간에 잡힌 일정이 없어요|r",
+    ["|cff9a9aa8No saved presets|r"] = "|cff9a9aa8저장된 프리셋이 없어요|r",
+    ["|cff9a9aa8No template (saving from an event's details includes one)|r"] = "|cff9a9aa8일정 틀 없음 (세부 창에서 저장하면 같이 들어가요)|r",
+    ["|cff9a9aa8Press Enter to rename|r"] = "|cff9a9aa8엔터로 바꿔요|r",
+    ["|cff9a9aa8You can also use 'Save roster as preset'|r\n|cff9a9aa8in an event's details.|r"] = "|cff9a9aa8일정 세부 창의 '이 명단을 프리셋으로'|r\n|cff9a9aa8로도 만들 수 있어요.|r",
+    ["|cff9a9aa8▼ Scroll for more|r"] = "|cff9a9aa8▼ 휠로 더 보기|r",
+    ["|cffb0b0b8Joined|r %d"] = "|cffb0b0b8공대 수락|r %d명",
+    ["|cffb0b0b8Joined|r |cff%s%d/%d|r"] = "|cffb0b0b8공대 수락|r |cff%s%d/%d|r",
+    ["|cfff07272Delete event|r"] = "|cfff07272일정 삭제|r",
+    ["|cfff07272Missing classes ("] = "|cfff07272필요 직업 (",
+    ["|cfff07272Remove invite|r"] = "|cfff07272초대 취소|r",
+    ["|cfff07272Short "] = "|cfff07272부족 ",
+    ["|cffff6060Delete|r"] = "|cffff6060삭제|r",
+    ["|cffff6060Remove from roster|r"] = "|cffff6060명단에서 빼기|r",
+    ["|cffff8000Mythic|r  |cffa335eeHeroic|r  |cff0070ddNormal|r  (background)\n"] = "|cffff8000신화|r  |cffa335ee영웅|r  |cff0070dd일반|r  (배경)\n",
+    ["|cffff9f1aOver "] = "|cffff9f1a초과 ",
+    ["|cffff9f1aOverlap|r"] = "|cffff9f1a겹침|r",
+    ["|cffff9f1aSaved snapshot.|r Log in on that character to respond or manage:"] = "|cffff9f1a저장된 정보예요.|r 응답/관리는 해당 캐릭터로 접속해야 해요:",
+    ["|cffff9f1aWarning|r  There is already an event at %s:\n%s\n\nSave anyway?"] = "|cffff9f1a경고|r  %s 에 이미 다른 일정이 있어요:\n%s\n\n그래도 저장할까요?",
+    ["|cffff9f1a[Overlap]|r |cffffcc88"] = "|cffff9f1a[겹침]|r |cffffcc88같은 시간에 일정이 ",
+    ["|cffffd100Alert style (preview)|r"] = "|cffffd100알림 모양 (미리보기)|r",
+    ["|cffffd100Alerts|r"] = "|cffffd100알림|r",
+    ["|cffffd100Avg log|r"] = "|cffffd100평균 로그|r",
+    ["|cffffd100Display|r"] = "|cffffd100화면|r",
+    ["|cffffd100Event description|r"] = "|cffffd100달력 메모|r",
+    ["|cffffd100Locked|r"] = "|cffffd100잠김|r",
+    ["|cffffd100Manage presets…|r"] = "|cffffd100프리셋 관리…|r",
+    ["|cffffd100Manual basis now: "] = "|cffffd100지금 수동 지정: ",
+    ["|cffffd100Members|r  |cff9a9aa8(click: role · main/bench · remove)|r"] = "|cffffd100공대원|r  |cff9a9aa8(누르면 역할·주전/후보·빼기)|r",
+    ["|cffffd100My private note|r"] = "|cffffd100내 개인 메모|r",
+    ["|cffffd100Name|r"] = "|cffffd100닉네임|r",
+    ["|cffffd100Presets|r"] = "|cffffd100프리셋|r",
+    ["|cffffd100Raid presets|r"] = "|cffffd100공대 프리셋|r",
+    ["|cffffd100Status|r"] = "|cffffd100상태|r",
+    ["|cffffd100Which raid and difficulty should this event's log scores use?|r"] = "|cffffd100이 일정의 로그 점수를 어느 레이드·난이도로 볼까요?|r",
+    ["|cffffd100[Locked]|r |cffddddddResponses can't be changed|r"] = "|cffffd100[잠김]|r |cffdddddd응답을 바꿀 수 없어요|r",
+    ["|r"] = "명|r",
+    ["※ Creates a new event on this character. Past times aren't allowed. Its details open and invites go out automatically."] = "※ 지금 접속한 캐릭터로 새 일정을 만들어요. 과거 시간은 만들 수 없어요. 만든 뒤 자동으로 세부 창이 열리고 초대를 보내요.",
+    ["※ Editing an existing event. Invitees will see the changes. After saving you return to its details."] = "※ 이미 만들어진 일정을 고쳐요. 초대받은 사람들에게도 변경이 반영돼요. 저장하면 이 일정의 세부 창으로 다시 돌아와요.",
+}
+local function T(s)
+    if LANG == "ko" then return KO[s] or s end
+    return s
+end
+local MONTHS = { "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December" }
+local function FmtMonth(y, m)
+    if LANG == "ko" then return string.format("%d년 %d월", y, m) end
+    return (MONTHS[m] or tostring(m)) .. " " .. y
+end
+
+local function Main()
+local DB -- WarbandCalendarDB after ADDON_LOADED (account-wide storage)
 
 ---------------------------------------------------------------------
--- 레이아웃 / 테마 (크기는 /wcal scale 1.2 처럼 배율로도 조절 가능)
+-- Layout / theme (size can also be scaled, e.g. /wcal scale 1.2)
 ---------------------------------------------------------------------
 local CELL_W, CELL_H = 108, 92
 local GRID_X, GRID_Y = 16, -112
@@ -11,13 +351,13 @@ local PANEL_W = 250
 local SLOT_H = 34
 local FRAME_W = PANEL_X + PANEL_W + 18
 local FRAME_H = -GRID_Y + 6 * CELL_H + 22
-local FONT = STANDARD_TEXT_FONT -- 설정에서 바꿀 수 있음
-local FSIZE = 0                  -- 글자 크기 보정 (설정)
-local FONT_REG = {}              -- 글꼴을 다시 적용할 글자들
+local FONT = STANDARD_TEXT_FONT -- changeable in settings
+local FSIZE = 0                  -- font size offset (settings)
+local FONT_REG = {}              -- font strings to re-apply the font to
 local WHITE = "Interface\\Buttons\\WHITE8X8"
-local WEEKDAYS = { "일", "월", "화", "수", "목", "금", "토" }
+local WEEKDAYS = { T("Sun"), T("Mon"), T("Tue"), T("Wed"), T("Thu"), T("Fri"), T("Sat") }
 
--- 글자: 외곽선 + 그림자로 어두운 배경에서도 또렷하게
+-- Text: outline + shadow so it stays crisp on dark backgrounds
 local function RegFont(fs, size, flags)
     if fs then FONT_REG[#FONT_REG + 1] = { fs = fs, size = size, flags = flags or "" } end
 end
@@ -34,13 +374,13 @@ local function FS(parent, size, justify, flags)
     return fs
 end
 
--- 글자 크기/외곽선을 바꾸면서 설정(글꼴/크기 보정)도 유지
+-- Change size/outline while keeping the font settings (font / size offset)
 local function SetFS(fs, size, flags)
     if fs._reg then fs._reg.size, fs._reg.flags = size, flags end
     fs:SetFont(FONT, size + FSIZE, flags)
 end
 
--- 달력 모양 아이콘: 위쪽 색 띠 + 아래에 날짜 숫자 (미니맵 버튼, 알림창에서 사용)
+-- Calendar-shaped icon: colored band on top + day number (used by the minimap button and alerts)
 local function MakeCalIcon(parent, size)
     local c = CreateFrame("Frame", nil, parent)
     c:SetSize(size, size)
@@ -62,7 +402,7 @@ local function MakeCalIcon(parent, size)
     return c
 end
 
--- 목록에서 항목을 눌러 고르는 상자(스크롤 가능). lb:SetItems({ {text=, value=}, ... }, 선택된 값), lb.onSelect(value)
+-- Scrollable pick list. lb:SetItems({ {text=, value=}, ... }, selectedValue), lb.onSelect(value)
 local function MakeListBox(parent, w, rows, rowH)
     local lb = CreateFrame("Frame", nil, parent)
     lb:SetSize(w, rows * rowH + 4)
@@ -100,16 +440,16 @@ local function MakeListBox(parent, w, rows, rowH)
     return lb
 end
 
--- 달력 초대 일정만 표시 (공휴일, 레이드 초기화/귀속 등 기본 이벤트는 제외)
+-- Only show invitable events (skip holidays, raid resets/lockouts and other built-in events)
 local ALLOWED = { PLAYER = true, GUILD_EVENT = true, COMMUNITY_EVENT = true }
 
--- 0 초대됨, 1 수락, 2 거절, 3 확정, 4 불참, 5 대기, 6 신청, 7 미신청, 8 미정
-local STATUS = { [0] = "초대됨", "수락", "거절", "확정", "불참", "대기", "신청", "미신청", "미정" }
+-- 0 invited, 1 accepted, 2 declined, 3 confirmed, 4 out, 5 standby, 6 signed up, 7 not signed up, 8 tentative
+local STATUS = { [0] = T("Invited"), T("Accepted"), T("Declined"), T("Confirmed"), T("Out"), T("Standby"), T("Signed up"), T("Not signed up"), T("Tentative") }
 
--- 수락 = 초록, 거절 = 빨강, 미정 = 주황, 응답 없음 = 회색
--- 눈이 덜 아프도록 채도를 낮춘 응답 색 (PC 프로그램·폰과 같은 값)
+-- accepted = green, declined = red, tentative = orange, no reply = gray
+-- Desaturated response colors that are easier on the eyes (same values as the PC program and mobile page)
 local KIND_HEX = { accept = "6fdc8c", decline = "f07272", tentative = "f5a855", pending = "c9cdd8" }
--- 내 캐릭터 중 하나라도 수락했으면 수락, 아니면 미정, 아직 응답할 캐릭터가 있으면 응답 없음, 전부 거절일 때만 거절
+-- accepted if any of my characters accepted, else tentative, else no reply if a character still has to answer; declined only if all declined
 local KIND_RANK = { decline = 0, pending = 1, tentative = 2, accept = 3 }
 local function Kind(s)
     if s == 1 or s == 3 or s == 6 then return "accept" end
@@ -119,29 +459,29 @@ local function Kind(s)
 end
 local function Paint(text, kind) return "|cff" .. KIND_HEX[kind] .. text .. "|r" end
 
--- 일정 제목/장소의 난이도 → 아이템 등급 색상
+-- Difficulty of an event's title/location → item quality color
 local NEUTRAL = { 0.35, 0.35, 0.42 }
 local DIFFICULTY = {
-    { name = "신화", keys = { "신화", "mythic" }, color = { 1.00, 0.50, 0.00 }, wcl = 5, size = 20 }, -- 전설
-    { name = "영웅", keys = { "영웅", "heroic" }, color = { 0.64, 0.21, 0.93 }, wcl = 4, size = 30 }, -- 영웅
-    { name = "일반", keys = { "일반", "normal" }, color = { 0.00, 0.44, 0.87 }, wcl = 3, size = 30 }, -- 희귀
+    { name = T("Mythic"), keys = { "신화", "mythic" }, color = { 1.00, 0.50, 0.00 }, wcl = 5, size = 20 }, -- legendary
+    { name = T("Heroic"), keys = { "영웅", "heroic" }, color = { 0.64, 0.21, 0.93 }, wcl = 4, size = 30 }, -- epic
+    { name = T("Normal"), keys = { "일반", "normal" }, color = { 0.00, 0.44, 0.87 }, wcl = 3, size = 30 }, -- rare
 }
--- 공격대/던전 난이도 ID → DIFFICULTY 순번 (1 신화, 2 영웅, 3 일반)
+-- raid/dungeon difficulty ID → DIFFICULTY index (1 mythic, 2 heroic, 3 normal)
 local DIFF_BY_ID = { [16] = 1, [23] = 1, [8] = 1, [15] = 2, [2] = 2, [14] = 3, [1] = 3 }
-local TYPE_NAMES = { [0] = "공격대", [1] = "던전", [2] = "PvP", [3] = "모임", [4] = "기타" }
-local ROLE_NAMES = { T = "탱", H = "힐", D = "딜" }
--- 역할 이름 색: 탱 = 파랑, 힐 = 초록, 딜 = 빨강
+local TYPE_NAMES = { [0] = T("Raid"), [1] = T("Dungeon"), [2] = "PvP", [3] = T("Meeting"), [4] = T("Other") }
+local ROLE_NAMES = { T = T("Tank"), H = T("Healer"), D = T("DPS") }
+-- role colors: tank = blue, healer = green, dps = red
 local ROLE_HEX = { T = "4da6ff", H = "4dff6e", D = "ff5555" }
 local function RoleText(code)
     if not ROLE_NAMES[code] then return "" end
     return "|cff" .. ROLE_HEX[code] .. ROLE_NAMES[code] .. "|r"
 end
--- 공격대에 직업별로 최소 1명은 있어야 함 (리테일 13개 직업)
+-- a raid should have at least one of every class (13 retail classes)
 local ALL_CLASSES = { "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "DEATHKNIGHT", "SHAMAN",
     "MAGE", "WARLOCK", "MONK", "DRUID", "DEMONHUNTER", "EVOKER" }
 
 ---------------------------------------------------------------------
--- 유틸
+-- Utilities
 ---------------------------------------------------------------------
 local function DiffIndexByText(text)
     local t = string.lower(text or "")
@@ -152,7 +492,7 @@ local function DiffIndexByText(text)
     end
 end
 
--- 1순위: 일정에 지정한 공격대/던전의 난이도 ID, 2순위: '맹독심연 (신화)' 같은 표기, 3순위: 일정 제목
+-- 1st: difficulty ID of the event's raid/dungeon, 2nd: text such as 'Raid Name (Mythic)', 3rd: the event title
 local function DiffIndex(meta, title)
     if meta then
         local idx = meta.diffId and DIFF_BY_ID[meta.diffId]
@@ -163,24 +503,24 @@ local function DiffIndex(meta, title)
     return DiffIndexByText(title)
 end
 
--- 로그 점수 기준(레이드 + 난이도) 관련 보조 함수 모음
+-- helpers for the log score basis (raid + difficulty)
 local LG = {}
--- 공대 프리셋 (아래 '프리셋' 부분에서 채움)
+-- raid presets (filled in the 'Presets' section below)
 local PR = {}
 
--- '맹독심연 (신화)' → '맹독심연'
+-- 'Raid Name (Mythic)' → 'Raid Name'
 function LG.RaidBase(label)
     local s = string.gsub(label or "", "%b()", "")
     return (string.gsub(s, "^%s*(.-)%s*$", "%1"))
 end
 
--- 공대장이 제목과 레이드 입구를 다르게 지정했을 때 쓰는 '로그 기준' 수동 지정
--- DB.logOv[일정키] = { label = "맹독심연 (신화)", diffId = 16 }
+-- manual 'log basis' for when the raid leader's title and raid location disagree
+-- DB.logOv[eventKey] = { label = "Raid Name (Mythic)", diffId = 16 }
 function LG.Ov(key)
     return (DB and key) and DB.logOv[key] or nil
 end
 
--- 난이도 순번과, 그것이 수동 지정에서 나왔는지 여부
+-- difficulty index, and whether it came from a manual basis
 function LG.Diff(key, meta, title)
     local ov = LG.Ov(key)
     if ov then
@@ -190,7 +530,7 @@ function LG.Diff(key, meta, title)
     return DiffIndex(meta, title), false
 end
 
--- 장소(레이드 입구)와 제목이 서로 다른 난이도를 가리키면 (장소쪽, 제목쪽) 을 돌려줌
+-- returns (location's, title's) when location and title point to different difficulties
 function LG.DiffConflict(meta, title)
     local a = meta and ((meta.diffId and DIFF_BY_ID[meta.diffId]) or DiffIndexByText(meta.label))
     local b = DiffIndexByText(title)
@@ -212,14 +552,14 @@ end
 
 local function DateKey(y, m, d) return string.format("%04d-%02d-%02d", y, m, d) end
 
--- 일정 키: 날짜|시간|제목 (+ 일정 ID가 있으면 |#ID). 같은 날·같은 시간·같은 제목의 일정도 ID로 구분해요.
+-- Event key: date|time|title (+ |#ID when there is an event ID). Events with the same day, time and title are told apart by ID.
 local function EventKey(dateKey, hour, minute, title, id)
     local k = string.format("%s|%02d:%02d|%s", dateKey, hour, minute, title or "")
     if id then k = k .. "|#" .. id end
     return k
 end
 local function BaseKey(key) return (string.gsub(key or "", "|#%d+$", "")) end
--- 예전에 ID 없이 저장된 정보도 읽히도록: ID 키가 없으면 기본 키로 대신 찾음
+-- So data saved without an ID still reads: fall back to the plain key when the ID key is missing
 local FALLBACK_MT = { __index = function(t, k)
     if type(k) == "string" then
         local b = string.gsub(k, "|#%d+$", "")
@@ -227,7 +567,7 @@ local FALLBACK_MT = { __index = function(t, k)
     end
 end }
 
--- 이름에 서버가 없으면 접속 중인 캐릭터의 서버를 붙여 'Name-Realm'으로 통일
+-- Names without a realm get the current character's realm, so everything is 'Name-Realm'
 local function FullName(name)
     if not name then return nil end
     if string.find(name, "-", 1, true) then return name end
@@ -237,7 +577,7 @@ end
 
 local function MyKey() return (UnitName("player") or "?") .. "-" .. (GetRealmName() or "?") end
 
--- 로그 점수 색 (Warcraft Logs 색상표)
+-- Log score colors (Warcraft Logs palette)
 local function ParseHex(v)
     if v >= 100 then return "e5cc80" end
     if v >= 99 then return "e268a8" end
@@ -253,12 +593,12 @@ local function ParseText(v)
 end
 
 local function Scores() return WarbandCalendarScores and WarbandCalendarScores.scores or nil end
--- 점수를 받아 온 레이드 목록: { [존ID] = "맹독심연" }
+-- raids with downloaded scores: { [zoneID] = "Raid Name" }
 function LG.Zones() return WarbandCalendarScores and WarbandCalendarScores.zones or nil end
--- 가장 많이 받아 온 레이드(다른 레이드 점수로 대신 보여줄 때 기준)
+-- the raid with the most scores (used when showing another raid's scores instead)
 function LG.MainZone() return WarbandCalendarScores and WarbandCalendarScores.main or nil end
 
--- 일정의 장소 이름('맹독심연 (신화)')에 맞는 존 ID 찾기
+-- find the zone ID for an event location name ('Raid Name (Mythic)')
 function LG.ZoneId(label)
     local zs = LG.Zones()
     local base = string.lower(LG.RaidBase(label))
@@ -271,7 +611,7 @@ function LG.ZoneId(label)
     end
 end
 
--- 제목에 장소와 다른 레이드 이름이 적혀 있으면 (장소 이름, 제목 속 이름) 을 돌려줌
+-- returns (location name, name in title) when the title names a different raid
 function LG.RaidConflict(meta, title)
     local zs = LG.Zones()
     if not zs or not meta then return nil end
@@ -287,11 +627,11 @@ function LG.RaidConflict(meta, title)
     end
 end
 
--- 한 사람의 점수 한 칸 고르기 → 점수, 쓰인 존ID, 다른 레이드로 대신했는지
+-- pick one score for a player → score, zone ID used, whether another raid stood in
 function LG.Score(sc, wd, zoneId)
     if not sc or not wd then return nil end
     local z = sc.z
-    if not z then return sc[wd], nil, false end -- 레이드 구분이 없던 예전 형식
+    if not z then return sc[wd], nil, false end -- old format without per-raid scores
     if zoneId and z[zoneId] and z[zoneId][wd] then return z[zoneId][wd], zoneId, false end
     local main = LG.MainZone()
     if main and z[main] and z[main][wd] then return z[main][wd], main, true end
@@ -305,14 +645,14 @@ end
 
 local function Say(msg) print("|cffffd100[Warband Calendar]|r " .. msg) end
 
-local SetMemo -- forward declaration (달력 오른쪽 패널/상세 창이 같이 사용)
-local ToggleSettings -- forward declaration (아래 '설정 창'에서 정의)
-local CheckReminders -- forward declaration (아래 '알림'에서 정의)
-local QueueEvent -- forward declaration (아래 '백그라운드 보강'에서 정의)
-local PENDING = {} -- 방금 누른 응답(서버 반영 전까지 화면에 유지): [일정키] = { status, expires }
+local SetMemo -- forward declaration (shared by the right panel and the detail window)
+local ToggleSettings -- forward declaration (defined in 'Settings window' below)
+local CheckReminders -- forward declaration (defined in 'Alerts' below)
+local QueueEvent -- forward declaration (defined in 'Background fill-in' below)
+local PENDING = {} -- a response just clicked (kept on screen until the server has it): [eventKey] = { status, expires }
 
 ---------------------------------------------------------------------
--- 데이터: 접속한 캐릭터의 달력을 계정 공용 저장소에 스냅샷으로 저장
+-- Data: snapshot the logged-in character's calendar into account-wide storage
 ---------------------------------------------------------------------
 local function SnapshotMonth(char, offset, isMe)
     local mi = C_Calendar.GetMonthInfo(offset)
@@ -329,7 +669,7 @@ local function SnapshotMonth(char, offset, isMe)
                 local status = ev.inviteStatus
                 local key = EventKey(DateKey(mi.year, mi.month, day), ev.startTime.hour, ev.startTime.minute, title, ev.eventID)
                 local p = PENDING[key]
-                if p then -- 방금 응답했는데 아직 옛 상태가 읽히면 화면은 새 상태 유지
+                if p then -- if we just responded but still read the old status, keep showing the new one
                     if status == p.status or GetTime() > p.expires then PENDING[key] = nil else status = p.status end
                 end
                 found[day] = found[day] or {}
@@ -338,13 +678,13 @@ local function SnapshotMonth(char, offset, isMe)
                     hour = ev.startTime.hour, minute = ev.startTime.minute,
                     status = status, ctype = ev.calendarType, locked = ev.isLocked and true or nil, id = ev.eventID,
                 })
-                if ev.eventType == 0 or ev.eventType == 1 then -- 공격대, 던전
+                if ev.eventType == 0 or ev.eventType == 1 then -- raid, dungeon
                     QueueEvent(offset, day, i, key)
                 end
             end
         end
     end
-    -- 기본 이벤트(공휴일 등)까지 합쳐 0개면 아직 로드 전인 달 → 덮어쓰지 않음
+    -- 0 events including built-in ones (holidays etc.) means the month hasn't loaded → don't overwrite
     if total == 0 then return end
     for day = 1, mi.numDays do
         char.events[DateKey(mi.year, mi.month, day)] = found[day]
@@ -377,17 +717,17 @@ local function Snapshot()
     end
 end
 
--- 같은 날의 일정 하나를 알맞은 묶음에 넣음. 일정 ID가 다르면 제목·시간이 같아도 다른 일정으로 취급
+-- Put one event of a day into the right group. Different event IDs are different events even with the same title and time
 local function Group(list, byBase, dk, e, init)
     local eid = e.id
-    if DB and DB.settings and DB.settings.mergeByTitle then eid = nil end -- /wcal merge: 제목+시간이 같으면 하나로 합침
+    if DB and DB.settings and DB.settings.mergeByTitle then eid = nil end -- /wcal merge: merge events with the same title + time
     local base = EventKey(dk, e.hour, e.minute, e.title)
     local groups = byBase[base]
     if not groups then groups = {}; byBase[base] = groups end
     local m2
     if eid then
         for _, g in ipairs(groups) do if g.id == eid then m2 = g; break end end
-        if not m2 then for _, g in ipairs(groups) do if not g.id then m2 = g; break end end end -- 예전 저장분과 합침
+        if not m2 then for _, g in ipairs(groups) do if not g.id then m2 = g; break end end end -- merge with older saved data
         if m2 and not m2.id then m2.id = eid; m2.key = base .. "|#" .. eid end
     else
         if #groups == 1 then m2 = groups[1] else for _, g in ipairs(groups) do if not g.id then m2 = g; break end end end
@@ -400,7 +740,7 @@ local function Group(list, byBase, dk, e, init)
     return m2
 end
 
--- 겹침/중복 표시: overlap = 같은 시간의 일정 수, dupN/dupIdx = 제목과 시간이 같은 일정이 여럿일 때 번호
+-- overlap/duplicate marks: overlap = events at the same time, dupN/dupIdx = numbering when several share title and time
 local function Annotate(list, timeKey)
     local byTime, byBase = {}, {}
     for _, ev in ipairs(list) do
@@ -422,7 +762,7 @@ local function Annotate(list, timeKey)
     end
 end
 
--- 하루치 일정: 모든 캐릭터의 스냅샷을 합침
+-- one day's events: merge every character's snapshot
 local function GetDay(y, m, d)
     local dk = DateKey(y, m, d)
     local byBase, list = {}, {}
@@ -453,20 +793,20 @@ local function GetDay(y, m, d)
     return list
 end
 
--- 제목이 같은 일정이 여러 개면 #번호를 붙여서 구분해 보여줌
+-- number events that share a title with #n
 local function DispTitle(ev) return ev.title .. (ev.dupIdx and (" #" .. ev.dupIdx) or "") end
 
--- 같은 시간의 다른 일정 안내 문구 (없으면 "")
+-- note about other events at the same time ("" if none)
 local function OverlapText(y, m, d, hour, minute, key)
     local n = 0
     for _, e in ipairs(GetDay(y, m, d)) do
         if e.hour == hour and e.minute == minute and e.key ~= key then n = n + 1 end
     end
     if n == 0 then return "" end
-    return "|cffff9f1a[겹침]|r |cffffcc88같은 시간에 일정이 " .. n .. "개 더 있어요|r"
+    return T("|cffff9f1a[Overlap]|r |cffffcc88") .. n .. T(" more event(s) at the same time|r")
 end
 
--- 내 캐릭터들의 응답 중 가장 '적극적인' 것 (수락 > 미정 > 거절 > 응답 없음)
+-- the most 'committed' response among my characters (accepted > tentative > declined > no reply)
 local function MyKind(ev)
     local best = (#ev.chars > 0) and "decline" or "pending"
     for _, c in ipairs(ev.chars) do
@@ -476,20 +816,20 @@ local function MyKind(ev)
     return best
 end
 
--- 수락한 캐릭터 이름(직업 색상). 여러 명이면 첫 캐릭터 + N
+-- name of the accepted character (class color); first one + N when several
 local function AcceptedLine(ev)
     local acc = {}
     for _, c in ipairs(ev.chars) do
         if Kind(c.status) == "accept" then acc[#acc + 1] = c end
     end
-    if #acc == 0 then return "|cff999999미수락|r" end
+    if #acc == 0 then return T("|cff999999Not accepted|r") end
     local s = ColoredName(acc[1].name, acc[1].class)
     if #acc > 1 then s = s .. " +" .. (#acc - 1) end
     return s
 end
 
--- 패널용: 모든 캐릭터. 수락/미정/거절은 상태 색, 이름은 직업 색
--- 내 캐릭터 목록: 수락한 캐릭터를 맨 앞에 (수락 → 미정 → 응답 전 → 거절 순, 같은 순위는 원래 순서)
+-- for the panel: every character. accepted/tentative/declined in status color, names in class color
+-- my characters, accepted first (accepted → tentative → no reply → declined; ties keep their order)
 local CHAR_ORDER = { accept = 1, tentative = 2, pending = 3, decline = 4 }
 local function AllCharsLine(ev)
     local parts, sorted = {}, {}
@@ -511,7 +851,7 @@ local function AllCharsLine(ev)
     return table.concat(parts, " ")
 end
 
--- 참가자 명단에서 수락(수락/확정/신청)한 인원 수
+-- number of accepted (accepted/confirmed/signed up) players in the roster
 local function AcceptedCount(key)
     local r = DB and DB.roster[key]
     if not r then return nil end
@@ -522,14 +862,14 @@ local function AcceptedCount(key)
     return n
 end
 
--- 난이도별 목표 인원 (신화 20, 영웅/일반 30). 공격대 일정이 아니면 nil
+-- target size by difficulty (mythic 20, heroic/normal 30). nil for non-raid events
 local function TargetSize(ev)
     local idx = DB and LG.Diff(ev.key, DB.info[ev.key], ev.title)
     return idx and DIFFICULTY[idx].size or nil
 end
 
 ---------------------------------------------------------------------
--- 메인 프레임
+-- Main frame
 ---------------------------------------------------------------------
 local f = CreateFrame("Frame", "WarbandCalendarFrame", UIParent, "BasicFrameTemplateWithInset")
 f:SetSize(FRAME_W, FRAME_H)
@@ -543,10 +883,10 @@ f:SetScript("OnDragStop", f.StopMovingOrSizing)
 f:SetFrameStrata("HIGH")
 f:Hide()
 if f.SetTitle then f:SetTitle("Warband Calendar") elseif f.TitleText then f.TitleText:SetText("Warband Calendar") end
-tinsert(UISpecialFrames, "WarbandCalendarFrame") -- ESC로 닫기
+tinsert(UISpecialFrames, "WarbandCalendarFrame") -- close with ESC
 
--- 어두운 불투명 배경 (가시성)
--- (템플릿의 기본 Inset 프레임보다 나중에 만든 자식 프레임이라 그 위에 그려짐)
+-- dark opaque background (readability)
+-- (a child created after the template's Inset frame, so it draws on top)
 local bgFrame = CreateFrame("Frame", nil, f)
 bgFrame:SetPoint("TOPLEFT", f, "TOPLEFT", 6, -26)
 bgFrame:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -6, 6)
@@ -554,14 +894,14 @@ local bgDark = bgFrame:CreateTexture(nil, "BACKGROUND")
 bgDark:SetAllPoints()
 bgDark:SetColorTexture(0.03, 0.03, 0.05, 0.97)
 
--- 글자(FontString)는 배경 프레임 '위'에 그려지도록 별도 프레임에 둠
--- (부모 프레임의 글자는 자식 프레임인 배경 아래에 깔려서 보이지 않음)
+-- font strings live in a separate frame so they draw above the background
+-- (text on the parent would sit under the child background and be hidden)
 local ui = CreateFrame("Frame", nil, f)
 ui:SetAllPoints()
 if f.Inset then f.Inset:Hide() end
 
 local viewMonth, viewYear, selDay
-local selKey -- 오른쪽 패널에서 선택한 일정의 키
+local selKey -- key of the event selected in the right panel
 
 local Refresh -- forward declarations
 local OpenDetail
@@ -572,7 +912,7 @@ local function GoToday()
 end
 
 ---------------------------------------------------------------------
--- 헤더 (이전/다음 달, 제목, 오늘)
+-- Header (previous/next month, title, today)
 ---------------------------------------------------------------------
 local title = FS(ui, 24, "CENTER")
 title:SetPoint("TOP", f, "TOP", -140, -40)
@@ -597,7 +937,7 @@ nextBtn:SetPoint("LEFT", title, "RIGHT", 28, 0)
 nextBtn:SetScript("OnClick", function() ShiftMonth(1) end)
 
 local todayBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-todayBtn:SetSize(64, 28); todayBtn:SetText("오늘")
+todayBtn:SetSize(64, 28); todayBtn:SetText(T("Today"))
 todayBtn:SetPoint("TOPLEFT", f, "TOPLEFT", GRID_X, -38)
 todayBtn:SetScript("OnClick", function() GoToday(); Refresh() end)
 
@@ -609,7 +949,7 @@ for i, name in ipairs(WEEKDAYS) do
 end
 
 ---------------------------------------------------------------------
--- 날짜 칸 42개 (칸마다 일정 슬롯 2개: 난이도 색 배경 + 시간/제목(응답 색) + 수락 캐릭터)
+-- 42 day cells (2 event slots each: difficulty background + time/title in response color + accepted character)
 ---------------------------------------------------------------------
 local cells = {}
 for i = 1, 42 do
@@ -650,10 +990,10 @@ for i = 1, 42 do
         s.time:SetWidth(CELL_W - 10); s.time:SetWordWrap(false)
         s.lock = FS(c, 10, "RIGHT")
         s.lock:SetPoint("TOPRIGHT", c, "TOPRIGHT", -4, y - 5)
-        s.lock:SetText("|cffffd100잠김|r"); s.lock:Hide()
+        s.lock:SetText(T("|cffffd100Locked|r")); s.lock:Hide()
         s.warn = FS(c, 10, "RIGHT")
         s.warn:SetPoint("TOPRIGHT", c, "TOPRIGHT", -4, y - 19)
-        s.warn:SetText("|cffff9f1a겹침|r"); s.warn:Hide()
+        s.warn:SetText(T("|cffff9f1aOverlap|r")); s.warn:Hide()
         s.name = FS(c, 12, "LEFT")
         s.name:SetPoint("TOPLEFT", c, "TOPLEFT", 4, y - 18)
         s.name:SetWidth(CELL_W - 10); s.name:SetWordWrap(false)
@@ -665,25 +1005,25 @@ for i = 1, 42 do
 end
 
 ---------------------------------------------------------------------
--- 오른쪽 패널 (선택한 날짜의 일정 목록)
+-- Right panel (events of the selected day)
 ---------------------------------------------------------------------
--- 오른쪽 패널: 탭(선택한 날 / 다가오는 일정) + 카드형 목록
--- (지역 변수 수 제한 때문에 함수 안에서 만들고, 필요한 것만 f 에 달아 둠)
+-- Right panel: tabs (selected day / upcoming) + card list
+-- (built inside a function because of the local variable limit; only what's needed hangs off f)
 f.panelMode = "day"
 local panelTitle = FS(ui, 16, "LEFT")
 panelTitle:SetPoint("TOPLEFT", f, "TOPLEFT", PANEL_X + 2, -80)
 panelTitle:SetWidth(PANEL_W - 132); panelTitle:SetWordWrap(false)
 
 ;(function()
-    local ROW_H, GAP, LIST_Y = 46, 4, -108   -- ROW_H = 셋째 줄(내 캐릭터) 없을 때의 높이
-    local DAY_ROWS = 5                       -- 선택한 날: 메모 칸 위까지 들어가는 만큼만 보여줌
-    local DAY_BOTTOM = -360                  -- 선택한 날 목록이 내려올 수 있는 한계 (아래는 메모 칸)
-    local UP_H = 466                         -- 다가오는 일정: 범례 위까지 스크롤
+    local ROW_H, GAP, LIST_Y = 46, 4, -108   -- ROW_H = height without the third line (my characters)
+    local DAY_ROWS = 5                       -- selected day: show only what fits above the note box
+    local DAY_BOTTOM = -360                  -- lowest point of the selected-day list (the note box is below)
+    local UP_H = 466                         -- upcoming: scrolls down to the legend
 
-    -- 탭: 납작한 버튼 + 고른 쪽 아래 금색 줄
+    -- tabs: flat buttons + gold line under the active one
     f.tabs = {}
     local tw = math.floor((PANEL_W - 4) / 2)
-    for i, tb in ipairs({ { m = "day", s = "선택한 날" }, { m = "up", s = "다가오는 일정" } }) do
+    for i, tb in ipairs({ { m = "day", s = T("Selected day") }, { m = "up", s = T("Upcoming") } }) do
         local b = CreateFrame("Button", nil, f)
         b:SetSize(tw, 28)
         b:SetPoint("TOPLEFT", f, "TOPLEFT", PANEL_X + (i - 1) * (tw + 4), -40)
@@ -712,7 +1052,7 @@ panelTitle:SetWidth(PANEL_W - 132); panelTitle:SetWordWrap(false)
         local ev = self.ev
         if not ev then return end
         if self.mode == "up" and ev.dateKey then
-            -- 다른 날(또는 다른 달)의 일정 → 그 날짜로 옮긴 뒤 연다
+            -- event on another day (or month) → move to that date, then open it
             local yy, mm, ddd = string.match(ev.dateKey, "^(%d+)-(%d+)-(%d+)")
             viewYear, viewMonth, selDay = tonumber(yy), tonumber(mm), tonumber(ddd)
             f.panelMode = "day"
@@ -726,7 +1066,7 @@ panelTitle:SetWidth(PANEL_W - 132); panelTitle:SetWordWrap(false)
         OpenDetail(open)
     end
 
-    -- 카드 한 줄: 왼쪽 난이도 색 띠 | (날짜) | 시간·제목 / 난이도·인원·수락 캐릭터 | 남은 시간
+    -- card row: difficulty stripe | (date) | time·title / difficulty·count·accepted character | time left
     local function MakeRow(parent, w)
         local r = CreateFrame("Button", nil, parent)
         r:SetSize(w, ROW_H)
@@ -766,20 +1106,20 @@ panelTitle:SetWidth(PANEL_W - 132); panelTitle:SetWordWrap(false)
         else
             r.d1:Hide(); r.d2:Hide()
         end
-        -- 오른쪽 작은 표시: 잠김 / 겹침 / 메모
+        -- small marks on the right: locked / overlap / note
         local tags = {}
-        if ev.locked then tags[#tags + 1] = "|cffffd100잠김|r" end
-        if ev.overlap then tags[#tags + 1] = "|cffff9f1a겹침|r" end
-        if DB.memos[ev.key] then tags[#tags + 1] = "|cff66ccff메모|r" end
+        if ev.locked then tags[#tags + 1] = T("|cffffd100Locked|r") end
+        if ev.overlap then tags[#tags + 1] = T("|cffff9f1aOverlap|r") end
+        if DB.memos[ev.key] then tags[#tags + 1] = T("|cff66ccffNote|r") end
         r.tag:SetText(table.concat(tags, " "))
-        -- 남은 시간 (다가오는 일정만)
+        -- time left (upcoming only)
         local when = ""
         if mode == "up" and ev.ts then
             local mins = math.floor((ev.ts - time()) / 60 + 0.5)
-            if mins <= 0 then when = "|cff6fdc8c진행 중|r"
-            elseif mins < 60 then when = "|cffff9f1a" .. mins .. "분 후|r"
-            elseif mins < 1440 then when = math.floor(mins / 60) .. "시간 후"
-            else when = math.floor(mins / 1440) .. "일 후" end
+            if mins <= 0 then when = T("|cff6fdc8cIn progress|r")
+            elseif mins < 60 then when = "|cffff9f1a" .. mins .. T(" min|r")
+            elseif mins < 1440 then when = math.floor(mins / 60) .. T("h")
+            else when = math.floor(mins / 1440) .. T("d") end
         end
         r.when:SetText(when)
         local tagW = (#tags > 0) and (#tags * 26 + 4) or 0
@@ -787,18 +1127,18 @@ panelTitle:SetWidth(PANEL_W - 132); panelTitle:SetWordWrap(false)
         r.a:ClearAllPoints(); r.a:SetPoint("TOPLEFT", x, -7); r.a:SetWidth(r.w - x - 8 - tagW)
         r.b:ClearAllPoints(); r.b:SetPoint("TOPLEFT", x, -27); r.b:SetWidth(r.w - x - 8 - whenW)
         r.a:SetText(string.format("|cffd0d0d8%02d:%02d|r  ", ev.hour, ev.minute) .. Paint(DispTitle(ev), MyKind(ev)))
-        -- 둘째 줄: 난이도 · 공대 수락 인원/목표 인원
+        -- second line: difficulty · raid accepted/target
         local parts = {}
         local idx = LG.Diff(ev.key, DB.info[ev.key], ev.title)
         if idx then parts[#parts + 1] = "|cff" .. DiffHex(idx) .. DIFFICULTY[idx].name .. "|r" end
         local tgt, acc = TargetSize(ev), AcceptedCount(ev.key)
         if tgt and acc then
-            parts[#parts + 1] = string.format("|cffb0b0b8공대 수락|r |cff%s%d/%d|r", acc >= tgt and "6fdc8c" or "f5a855", acc, tgt)
+            parts[#parts + 1] = string.format(T("|cffb0b0b8Joined|r |cff%s%d/%d|r"), acc >= tgt and "6fdc8c" or "f5a855", acc, tgt)
         elseif acc then
-            parts[#parts + 1] = string.format("|cffb0b0b8공대 수락|r %d명", acc)
+            parts[#parts + 1] = string.format(T("|cffb0b0b8Joined|r %d"), acc)
         end
         r.b:SetText(table.concat(parts, "   "))
-        -- 셋째 줄: 이 일정에 초대된 내 캐릭터와 각자의 응답 (예: 수도잠탱이(확정) 기사잠탱이(초대됨))
+        -- third line: my characters invited to this event and their responses (e.g. Monktank(Confirmed) Paltank(Invited))
         r.c:ClearAllPoints(); r.c:SetPoint("TOPLEFT", x, -45); r.c:SetWidth(r.w - x - 8)
         r.c:SetText(AllCharsLine(ev))
         local lines = ((r.c:GetStringHeight() or 0) > 17) and 2 or 1
@@ -808,7 +1148,7 @@ panelTitle:SetWidth(PANEL_W - 132); panelTitle:SetWordWrap(false)
         return h
     end
 
-    -- 선택한 날: 고정 5칸
+    -- selected day: 5 fixed rows
     f.dayRows = {}
     for j = 1, DAY_ROWS do
         local r = MakeRow(f, PANEL_W)
@@ -816,7 +1156,7 @@ panelTitle:SetWidth(PANEL_W - 132); panelTitle:SetWordWrap(false)
         f.dayRows[j] = r
     end
 
-    -- 다가오는 일정: 마우스 휠로 스크롤되는 목록
+    -- upcoming: list scrolled with the mouse wheel
     local sf = CreateFrame("ScrollFrame", nil, f)
     sf:SetPoint("TOPLEFT", f, "TOPLEFT", PANEL_X, LIST_Y)
     sf:SetSize(PANEL_W, UP_H)
@@ -834,12 +1174,12 @@ panelTitle:SetWidth(PANEL_W - 132); panelTitle:SetWordWrap(false)
     f.upSF, f.upContent, f.upRows = sf, content, {}
     f.upMore = FS(ui, 11, "CENTER")
     f.upMore:SetPoint("TOP", sf, "BOTTOM", 0, -2); f.upMore:SetWidth(PANEL_W)
-    f.upMore:SetText("|cff9a9aa8▼ 휠로 더 보기|r"); f.upMore:Hide()
+    f.upMore:SetText(T("|cff9a9aa8▼ Scroll for more|r")); f.upMore:Hide()
     f.upEmpty = FS(ui, 13, "CENTER")
     f.upEmpty:SetPoint("TOP", sf, "TOP", 0, -40); f.upEmpty:SetWidth(PANEL_W)
-    f.upEmpty:SetText("|cff9a9aa8이 기간에 잡힌 일정이 없어요|r"); f.upEmpty:Hide()
+    f.upEmpty:SetText(T("|cff9a9aa8No events in this period|r")); f.upEmpty:Hide()
 
-    -- 선택한 날: 높이가 다른 카드를 차례로 쌓되, 메모 칸 위까지만. 보여 준 개수를 돌려줌
+    -- selected day: stack cards of different heights, only above the note box. returns how many were shown
     function f.RenderDay(list, selKey2)
         local y, shown = LIST_Y, 0
         for j, r in ipairs(f.dayRows) do
@@ -881,13 +1221,13 @@ panelTitle:SetWidth(PANEL_W - 132); panelTitle:SetWordWrap(false)
     end
 end)()
 
--- 선택한 일정의 메모: 위 = 달력 메모(일정 설명), 아래 = 내 개인 메모
+-- notes of the selected event: top = event description, bottom = my private note
 local pm = {}
 f.panelMemo = pm
 local MEMO_Y = -366
 pm.descLabel = FS(ui, 13, "LEFT")
 pm.descLabel:SetPoint("TOPLEFT", f, "TOPLEFT", PANEL_X, MEMO_Y)
-pm.descLabel:SetText("|cffffd100달력 메모|r")
+pm.descLabel:SetText(T("|cffffd100Event description|r"))
 pm.descSF = CreateFrame("ScrollFrame", nil, f, "UIPanelScrollFrameTemplate")
 pm.descSF:SetPoint("TOPLEFT", f, "TOPLEFT", PANEL_X, MEMO_Y - 18)
 pm.descSF:SetSize(PANEL_W - 26, 76)
@@ -902,7 +1242,7 @@ pm.desc:SetJustifyV("TOP"); pm.desc:SetWordWrap(true)
 
 pm.myLabel = FS(ui, 13, "LEFT")
 pm.myLabel:SetPoint("TOPLEFT", f, "TOPLEFT", PANEL_X, MEMO_Y - 102)
-pm.myLabel:SetText("|cffffd100내 개인 메모|r")
+pm.myLabel:SetText(T("|cffffd100My private note|r"))
 pm.boxBg = CreateFrame("Frame", nil, f)
 pm.boxBg:SetPoint("TOPLEFT", f, "TOPLEFT", PANEL_X, MEMO_Y - 122)
 pm.boxBg:SetSize(PANEL_W, 70)
@@ -917,13 +1257,13 @@ pm.box:SetPoint("BOTTOMRIGHT", pm.boxBg, "BOTTOMRIGHT", -5, 5)
 pm.box:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
 
 pm.save = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-pm.save:SetSize(56, 22); pm.save:SetText("저장")
+pm.save:SetSize(56, 22); pm.save:SetText(T("Save"))
 pm.save:SetPoint("TOPLEFT", f, "TOPLEFT", PANEL_X + PANEL_W - 118, MEMO_Y - 98)
 pm.save:SetScript("OnClick", function()
     if selKey then SetMemo(selKey, pm.box:GetText(), true) end
 end)
 pm.del = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-pm.del:SetSize(56, 22); pm.del:SetText("삭제")
+pm.del:SetSize(56, 22); pm.del:SetText(T("Delete"))
 pm.del:SetPoint("LEFT", pm.save, "RIGHT", 4, 0)
 pm.del:SetScript("OnClick", function()
     if selKey then SetMemo(selKey, "", true) end
@@ -932,21 +1272,21 @@ end)
 local legend = FS(ui, 12, "LEFT")
 legend:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", PANEL_X, 58)
 legend:SetWidth(PANEL_W); legend:SetWordWrap(true)
-legend:SetText("|cffff8000신화|r  |cffa335ee영웅|r  |cff0070dd일반|r  (배경)\n"
-    .. Paint("수락", "accept") .. "  " .. Paint("미정", "tentative") .. "  " .. Paint("거절", "decline") .. "  (제목)")
+legend:SetText(T("|cffff8000Mythic|r  |cffa335eeHeroic|r  |cff0070ddNormal|r  (background)\n")
+    .. Paint(T("Accepted"), "accept") .. "  " .. Paint(T("Tentative"), "tentative") .. "  " .. Paint(T("Declined"), "decline") .. T("  (title)"))
 
 local footer = FS(ui, 11, "LEFT", "")
 footer:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", PANEL_X, 20)
 footer:SetWidth(PANEL_W); footer:SetTextColor(0.7, 0.7, 0.7)
 
 ---------------------------------------------------------------------
--- 그리기
+-- Drawing
 ---------------------------------------------------------------------
 function Refresh()
     if not DB then return end
     if not viewMonth then GoToday() end
 
-    -- 이미 같은 달이면 SetAbsMonth를 다시 부르지 않음 (이벤트 무한루프 방지)
+    -- don't call SetAbsMonth again for the same month (avoids an event loop)
     local cur = C_Calendar.GetMonthInfo()
     if not cur or cur.month ~= viewMonth or cur.year ~= viewYear then
         C_Calendar.SetAbsMonth(viewMonth, viewYear)
@@ -954,9 +1294,9 @@ function Refresh()
     local info = C_Calendar.GetMonthInfo()
     if not info then return end
 
-    title:SetText(string.format("%d년 %d월", viewYear, viewMonth))
+    title:SetText(FmtMonth(viewYear, viewMonth))
     local t = C_DateAndTime.GetCurrentCalendarTime()
-    local offset = info.firstWeekday - 1 -- 1 = 일요일
+    local offset = info.firstWeekday - 1 -- 1 = Sunday
 
     for i, c in ipairs(cells) do
         local day = i - offset
@@ -973,7 +1313,7 @@ function Refresh()
                 local s, ev = c.slots[j], list[j]
                 if ev then
                     local col = DiffColor(ev) or NEUTRAL
-                    s.bg:SetColorTexture(col[1] * 0.55, col[2] * 0.55, col[3] * 0.55, 0.55) -- 글자가 묻히지 않게 어둡게
+                    s.bg:SetColorTexture(col[1] * 0.55, col[2] * 0.55, col[3] * 0.55, 0.55) -- darker so the text stands out
                     s.bg:Show()
                     s.time:SetText(Paint(string.format("%02d:%02d %s", ev.hour, ev.minute, DispTitle(ev)), MyKind(ev)))
                     s.time:SetWidth(ev.locked and (CELL_W - 44) or (CELL_W - 10))
@@ -989,24 +1329,24 @@ function Refresh()
         end
     end
 
-    -- 패널: '선택한 날' 이면 그 날짜, '다가오는 일정' 이면 앞으로 30일
+    -- panel: that date for 'selected day', the next 30 days for 'upcoming'
     local upcoming = (f.panelMode == "up")
     local list = {}
     local selEv
     if upcoming then
-        -- 이미 시작한 지 4시간이 넘은 일정은 빼고 보여줌
+        -- skip events that started more than 4 hours ago
         local cutoff = time() - 4 * 3600
         for _, ev in ipairs((f.Upcoming and f.Upcoming(30)) or {}) do
             if not ev.ts or ev.ts >= cutoff then list[#list + 1] = ev end
         end
         selKey = nil
-        panelTitle:SetText("다가오는 일정")
+        panelTitle:SetText(T("Upcoming"))
     elseif selDay then
         list = GetDay(viewYear, viewMonth, selDay)
         local keep
         for _, ev in ipairs(list) do if ev.key == selKey then keep = true end end
         if not keep then selKey = list[1] and list[1].key or nil end
-        panelTitle:SetText(string.format("%d월 %d일", viewMonth, selDay))
+        panelTitle:SetText(string.format(T("%d/%d"), viewMonth, selDay))
     else
         selKey = nil
         panelTitle:SetText("")
@@ -1014,7 +1354,7 @@ function Refresh()
     f.tabs.day:SetActive(not upcoming)
     f.tabs.up:SetActive(upcoming, (upcoming and #list > 0) and ("  |cffffd100" .. #list .. "|r") or nil)
 
-    -- 메모 칸은 '선택한 날' 에서만
+    -- the note box only shows on 'selected day'
     for _, w in ipairs({ pm.descLabel, pm.descSF, pm.myLabel, pm.boxBg, pm.save, pm.del }) do
         if w then w:SetShown(not upcoming) end
     end
@@ -1028,15 +1368,15 @@ function Refresh()
         local shown = f.RenderDay(list, selKey)
         for j = 1, shown do if list[j].key == selKey then selEv = list[j] end end
         if #list > shown then
-            panelTitle:SetText(string.format("%d월 %d일  |cffff9f1a+%d|r", viewMonth, selDay, #list - shown))
+            panelTitle:SetText(string.format(T("%d/%d  |cffff9f1a+%d|r"), viewMonth, selDay, #list - shown))
         end
     end
 
-    -- 선택한 일정의 메모 (위: 달력 메모, 아래: 내 개인 메모)
+    -- notes of the selected event (top: event description, bottom: my private note)
     if selEv then
         local meta = DB.info[selEv.key]
         local desc = meta and meta.desc
-        pm.desc:SetText((desc and desc ~= "") and desc or "|cff777777(작성된 메모가 없거나 아직 저장되지 않았어요. 일정을 한 번 열어 보면 저장돼요)|r")
+        pm.desc:SetText((desc and desc ~= "") and desc or T("|cff777777(No description, or not saved yet. Open the event once to save it.)|r"))
         pm.descChild:SetHeight(math.max((pm.desc:GetStringHeight() or 0) + 8, 76))
         if pm.memoKey ~= selKey then
             pm.memoKey = selKey
@@ -1051,15 +1391,15 @@ function Refresh()
     local n = 0
     for _ in pairs(DB.chars) do n = n + 1 end
     local g = WarbandCalendarScores and WarbandCalendarScores.generated
-    footer:SetText(string.format("동기화된 캐릭터 %d명\n로그 데이터: %s", n,
-        (g and g > 0) and date("%m/%d %H:%M", g) or "없음"))
+    footer:SetText(string.format(T("Synced characters: %d\nLog data: %s"), n,
+        (g and g > 0) and date("%m/%d %H:%M", g) or T("None")))
 end
 
 ---------------------------------------------------------------------
--- 일정 부가정보 / 참가자 명단 저장
+-- Saving event details / rosters
 ---------------------------------------------------------------------
 local queue, queued, tries = {}, {}, {}
-local busy -- 지금 백그라운드로 열고 있는 큐 항목
+local busy -- queue entry currently opened in the background
 local ProcessQueue -- forward declaration
 
 local function CacheEventInfo(info, key)
@@ -1078,7 +1418,7 @@ local function CacheEventInfo(info, key)
     return meta
 end
 
--- 열려 있는 일정의 참가자(이름, 직업, 상태)를 저장 → Warcraft Logs 스크립트가 읽어 감
+-- save the open event's invitees (name, class, status) → read by the Warcraft Logs script
 local function CaptureRoster(key)
     if not key then return end
     local list = {}
@@ -1104,22 +1444,22 @@ function QueueEvent(offset, day, index, key)
 end
 
 ---------------------------------------------------------------------
--- 일정 상세 창 (왼쪽: 일정 정보/메모/요약/버튼, 오른쪽: 참가자 전원)
+-- Event detail window (left: info/notes/summary/buttons, right: every invitee)
 ---------------------------------------------------------------------
 local PRIORITY = { [1] = 1, [3] = 1, [6] = 1, [8] = 2, [5] = 3, [0] = 4, [7] = 4, [2] = 5, [4] = 5 }
 local ROW_H = 20
 local D_W = 800
 local LEFT_W = 380
-local RX = 408                -- 오른쪽(참가자) 열 시작 x
+local RX = 408                -- x where the right (invitee) column starts
 local R_W = D_W - RX - 16
-local ROW_W = R_W - 28        -- 스크롤바 자리를 뺀 행 너비
+local ROW_W = R_W - 28        -- row width minus the scrollbar
 
 local d = CreateFrame("Frame", "WarbandCalendarDetail", f, "BasicFrameTemplateWithInset")
 d:SetSize(D_W, 700)
 d:SetPoint("TOPLEFT", f, "TOPRIGHT", 4, 0)
 d:SetClampedToScreen(true)
 d:Hide()
-if d.SetTitle then d:SetTitle("일정 보기") elseif d.TitleText then d.TitleText:SetText("일정 보기") end
+if d.SetTitle then d:SetTitle(T("Event details")) elseif d.TitleText then d.TitleText:SetText(T("Event details")) end
 d:SetScript("OnHide", function() C_Calendar.CloseEvent() end)
 
 local dBgFrame = CreateFrame("Frame", nil, d)
@@ -1132,8 +1472,8 @@ local dui = CreateFrame("Frame", nil, d)
 dui:SetAllPoints()
 if d.Inset then d.Inset:Hide() end
 
-local currentEv   -- 지금 열려 있는 일정의 GetDayEvent 정보
-local currentLive -- { day, index } 실시간 달력에서의 위치
+local currentEv   -- GetDayEvent info of the open event
+local currentLive -- { day, index } position in the live calendar
 local canEdit = false
 
 local function Label(text, x, y, size)
@@ -1143,7 +1483,7 @@ local function Label(text, x, y, size)
     return fs
 end
 
--- 왼쪽 열: 일정 정보
+-- left column: event info
 d.name = FS(dui, 22, "LEFT");    d.name:SetPoint("TOPLEFT", 16, -36);   d.name:SetWidth(LEFT_W)
 d.when = FS(dui, 14, "LEFT");    d.when:SetPoint("TOPLEFT", 16, -66)
 d.kind = FS(dui, 14, "LEFT");    d.kind:SetPoint("TOPLEFT", 16, -86);   d.kind:SetWidth(LEFT_W)
@@ -1152,8 +1492,8 @@ d.lockBadge = FS(dui, 13, "RIGHT"); d.lockBadge:SetPoint("TOPLEFT", 150, -105); 
 d.warnBadge = FS(dui, 13, "RIGHT"); d.warnBadge:SetPoint("TOPLEFT", 120, -65); d.warnBadge:SetWidth(LEFT_W - 104)
 d.warnBadge:SetWordWrap(false)
 
--- 초청 메모(일정 설명): 길면 스크롤
-Label("|cffffd100달력 메모|r", 16, -128)
+-- event description: scrolls when long
+Label(T("|cffffd100Event description|r"), 16, -128)
 local descSF = CreateFrame("ScrollFrame", nil, d, "UIPanelScrollFrameTemplate")
 descSF:SetPoint("TOPLEFT", d, "TOPLEFT", 16, -146)
 descSF:SetSize(LEFT_W - 36, 80)
@@ -1166,8 +1506,8 @@ d.desc = FS(descChild, 13, "LEFT", "")
 d.desc:SetPoint("TOPLEFT", 4, -3); d.desc:SetWidth(LEFT_W - 48)
 d.desc:SetJustifyV("TOP"); d.desc:SetWordWrap(true)
 
--- 내 개인 메모 (일정별로 저장, 나만 볼 수 있음)
-Label("|cffffd100내 개인 메모|r", 16, -234)
+-- my private note (saved per event, only visible to me)
+Label(T("|cffffd100My private note|r"), 16, -234)
 local memoBg = CreateFrame("Frame", nil, d)
 memoBg:SetPoint("TOPLEFT", d, "TOPLEFT", 16, -254)
 memoBg:SetSize(LEFT_W - 10, 64)
@@ -1181,7 +1521,7 @@ d.memoBox:SetPoint("TOPLEFT", memoBg, "TOPLEFT", 5, -5)
 d.memoBox:SetPoint("BOTTOMRIGHT", memoBg, "BOTTOMRIGHT", -5, 5)
 d.memoBox:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
 
--- 같은 일정의 메모는 상세 창/오른쪽 패널 어디서 저장해도 서로 맞춰짐
+-- a note saved in the detail window or the right panel stays in sync
 function SetMemo(key, text, announce)
     if not DB or not key then return end
     text = string.gsub(text or "", "^%s*(.-)%s*$", "%1")
@@ -1189,7 +1529,7 @@ function SetMemo(key, text, announce)
     if d.memoKey == key then d.memoBox:SetText(text) end
     if pm.memoKey == key then pm.box:SetText(text) end
     d.memoBox:ClearFocus(); pm.box:ClearFocus()
-    if announce then Say(text ~= "" and "메모를 저장했어요." or "메모를 삭제했어요.") end
+    if announce then Say(text ~= "" and T("Note saved.") or T("Note deleted.")) end
     if f:IsShown() then Refresh() end
 end
 
@@ -1198,15 +1538,15 @@ local function SaveMemo(clear)
 end
 
 d.memoSave = CreateFrame("Button", nil, d, "UIPanelButtonTemplate")
-d.memoSave:SetSize(56, 22); d.memoSave:SetText("저장")
+d.memoSave:SetSize(56, 22); d.memoSave:SetText(T("Save"))
 d.memoSave:SetPoint("TOPLEFT", d, "TOPLEFT", LEFT_W - 118, -230)
 d.memoSave:SetScript("OnClick", function() SaveMemo(false) end)
 d.memoDel = CreateFrame("Button", nil, d, "UIPanelButtonTemplate")
-d.memoDel:SetSize(56, 22); d.memoDel:SetText("삭제")
+d.memoDel:SetSize(56, 22); d.memoDel:SetText(T("Delete"))
 d.memoDel:SetPoint("LEFT", d.memoSave, "RIGHT", 4, 0)
 d.memoDel:SetScript("OnClick", function() SaveMemo(true) end)
 
--- 요약
+-- summary
 d.sumStatus = FS(dui, 14, "LEFT"); d.sumStatus:SetPoint("TOPLEFT", 16, -330); d.sumStatus:SetWidth(LEFT_W)
 d.sumTarget = FS(dui, 14, "LEFT"); d.sumTarget:SetPoint("TOPLEFT", 16, -352); d.sumTarget:SetWidth(LEFT_W)
 d.sumLog = FS(dui, 14, "LEFT");    d.sumLog:SetPoint("TOPLEFT", 16, -374);    d.sumLog:SetWidth(LEFT_W)
@@ -1219,20 +1559,20 @@ d.sumMissing:SetSize(LEFT_W, 44); d.sumMissing:SetJustifyV("TOP"); d.sumMissing:
 d.note = FS(dui, 12, "LEFT"); d.note:SetPoint("BOTTOMLEFT", d, "BOTTOMLEFT", 16, 18)
 d.note:SetSize(LEFT_W, 64); d.note:SetJustifyV("BOTTOM"); d.note:SetWordWrap(true)
 
--- 오른쪽 열 맨 위: 로그 점수를 어느 레이드/난이도 기준으로 보고 있는지 + 불일치 경고
+-- top of the right column: which raid/difficulty the log scores use + mismatch warnings
 d.logBase = FS(dui, 13, "LEFT")
 d.logBase:SetPoint("TOPLEFT", RX + 6, -40)
 d.logBase:SetSize(R_W - 124, 34); d.logBase:SetJustifyV("TOP"); d.logBase:SetWordWrap(true)
-if d.logBase.SetMaxLines then d.logBase:SetMaxLines(2) end -- 경고가 길어도 아래 머리글과 겹치지 않게
+if d.logBase.SetMaxLines then d.logBase:SetMaxLines(2) end -- long warnings must not overlap the header below
 d.logBtn = CreateFrame("Button", nil, d, "UIPanelButtonTemplate")
-d.logBtn:SetSize(112, 22); d.logBtn:SetText("기준 지정")
+d.logBtn:SetSize(112, 22); d.logBtn:SetText(T("Set basis"))
 d.logBtn:SetPoint("TOPLEFT", d, "TOPLEFT", RX + R_W - 112, -38)
 RegFont(d.logBtn:GetFontString(), 12, "")
 
--- 오른쪽 열: 참가자 전원 (닉네임 | 평균 로그 | 상태)
-Label("|cffffd100닉네임|r", RX + 6, -80)
-local hdr2 = FS(dui, 13, "CENTER"); hdr2:SetPoint("TOPLEFT", RX + 198, -80); hdr2:SetWidth(70); hdr2:SetText("|cffffd100평균 로그|r")
-local hdr3 = FS(dui, 13, "RIGHT");  hdr3:SetPoint("TOPLEFT", RX + 262, -80); hdr3:SetWidth(80); hdr3:SetText("|cffffd100상태|r")
+-- right column: every invitee (name | avg log | status)
+Label(T("|cffffd100Name|r"), RX + 6, -80)
+local hdr2 = FS(dui, 13, "CENTER"); hdr2:SetPoint("TOPLEFT", RX + 198, -80); hdr2:SetWidth(70); hdr2:SetText(T("|cffffd100Avg log|r"))
+local hdr3 = FS(dui, 13, "RIGHT");  hdr3:SetPoint("TOPLEFT", RX + 262, -80); hdr3:SetWidth(80); hdr3:SetText(T("|cffffd100Status|r"))
 
 local sf = CreateFrame("ScrollFrame", nil, d, "UIPanelScrollFrameTemplate")
 sf:SetPoint("TOPLEFT", d, "TOPLEFT", RX, -100)
@@ -1242,16 +1582,16 @@ d.content:SetSize(ROW_W, 10)
 sf:SetScrollChild(d.content)
 d.rows = {}
 
--- 호출 가능한 달력 API 래퍼 (없거나 오류면 채팅창에 알려줌)
+-- calendar API wrapper (reports missing functions or errors in chat)
 local function Cal(fname, ...)
     local fn = C_Calendar[fname]
-    if not fn then Say("이 클라이언트에서는 지원하지 않는 기능이에요: " .. fname); return false end
+    if not fn then Say(T("Not supported by this client: ") .. fname); return false end
     local ok, err = pcall(fn, ...)
-    if not ok then Say("오류: " .. tostring(err)); return false end
+    if not ok then Say(T("Error: ") .. tostring(err)); return false end
     return true
 end
 
--- 달력 작업은 한 번에 하나씩만 처리돼요 → 이전 작업이 끝날 때까지 기다렸다가 다음 작업을 실행
+-- the calendar handles one action at a time → wait for the previous one before running the next
 local CalQ = {}
 function CalQ.Busy(needInvite)
     if C_Calendar.IsActionPending and C_Calendar.IsActionPending() then return true end
@@ -1270,7 +1610,7 @@ function CalQ.WaitIdle(cb, needInvite)
     end
     poll()
 end
--- steps = { { fn = function, invite = true/false, delay = 초 }, ... }
+-- steps = { { fn = function, invite = true/false, delay = seconds }, ... }
 function CalQ.Run(steps, onDone)
     local i = 0
     local function nextStep()
@@ -1289,7 +1629,7 @@ local RenderDetail -- forward declaration
 
 local function RenderSoon() C_Timer.After(0.5, function() if d:IsShown() and not d.stored then RenderDetail() end end) end
 
--- 관리자용 행 메뉴
+-- row menu for moderators
 local menu = CreateFrame("Frame", nil, UIParent)
 menu:SetFrameStrata("FULLSCREEN_DIALOG"); menu:SetSize(190, 10); menu:Hide()
 menu:SetClampedToScreen(true)
@@ -1325,17 +1665,17 @@ local function RowMenu(row)
     local inv = row.inv
     if not inv or not canEdit then return end
     local items = {
-        { text = Paint("확정 (수락 처리)", "accept"), fn = function() Cal("EventSetInviteStatus", inv.idx, 3); RenderSoon() end },
-        { text = Paint("대기", "tentative"),          fn = function() Cal("EventSetInviteStatus", inv.idx, 5); RenderSoon() end },
-        { text = Paint("불참 (거절 처리)", "decline"), fn = function() Cal("EventSetInviteStatus", inv.idx, 4); RenderSoon() end },
+        { text = Paint(T("Confirm (counts as accepted)"), "accept"), fn = function() Cal("EventSetInviteStatus", inv.idx, 3); RenderSoon() end },
+        { text = Paint(T("Standby"), "tentative"),          fn = function() Cal("EventSetInviteStatus", inv.idx, 5); RenderSoon() end },
+        { text = Paint(T("Out (counts as declined)"), "decline"), fn = function() Cal("EventSetInviteStatus", inv.idx, 4); RenderSoon() end },
     }
     if inv.mod ~= "CREATOR" then
         if inv.mod == "MODERATOR" then
-            items[#items + 1] = { text = "관리자 해제", fn = function() Cal("EventClearModerator", inv.idx); RenderSoon() end }
+            items[#items + 1] = { text = T("Remove moderator"), fn = function() Cal("EventClearModerator", inv.idx); RenderSoon() end }
         else
-            items[#items + 1] = { text = "관리자 지정", fn = function() Cal("EventSetModerator", inv.idx); RenderSoon() end }
+            items[#items + 1] = { text = T("Make moderator"), fn = function() Cal("EventSetModerator", inv.idx); RenderSoon() end }
         end
-        items[#items + 1] = { text = "|cfff07272초대 취소|r", fn = function() Cal("EventRemoveInvite", inv.idx); RenderSoon() end }
+        items[#items + 1] = { text = T("|cfff07272Remove invite|r"), fn = function() Cal("EventRemoveInvite", inv.idx); RenderSoon() end }
     end
     ShowMenu(row, items)
 end
@@ -1370,7 +1710,7 @@ local function ShortName(full)
     return full
 end
 
--- 상세 창 채우기. data: { key, title, t, meta, desc, creator, list, canEdit, live, locked, ctype, savedAt, chars }
+-- fill the detail window. data: { key, title, t, meta, desc, creator, list, canEdit, live, locked, ctype, savedAt, chars }
 local function FillDetail(data)
     local t, meta = data.t, data.meta
     d.curKey = data.key
@@ -1380,26 +1720,26 @@ local function FillDetail(data)
     local diff = idx and DIFFICULTY[idx]
     local nameText = data.title or ""
     d.name:SetText(diff and string.format("|cff%02x%02x%02x%s|r", Byte(diff.color[1]), Byte(diff.color[2]), Byte(diff.color[3]), nameText) or nameText)
-    d.when:SetText(t and string.format("%d년 %d월 %d일 %02d:%02d", t.year, t.month, t.monthDay, t.hour, t.minute) or "")
+    d.when:SetText(t and string.format(T("%d-%02d-%02d  %02d:%02d"), t.year, t.month, t.monthDay, t.hour, t.minute) or "")
     if meta and meta.label then
         d.kind:SetText((TYPE_NAMES[meta.etype] or "") .. " - " .. meta.label)
     else
         d.kind:SetText("")
     end
-    d.creator:SetText(data.creator and ("만든 캐릭터: " .. data.creator) or "")
-    d.lockBadge:SetText(data.locked and "|cffffd100[잠김]|r |cffdddddd응답을 바꿀 수 없어요|r" or "")
+    d.creator:SetText(data.creator and (T("Created by: ") .. data.creator) or "")
+    d.lockBadge:SetText(data.locked and T("|cffffd100[Locked]|r |cffddddddResponses can't be changed|r") or "")
     d.warnBadge:SetText(data.overlapText or "")
 
-    -- 초청 메모(일정 설명)
+    -- event description
     local desc = data.desc
     if not desc or desc == "" then
-        d.desc:SetText("|cff777777(작성된 메모가 없어요)|r")
+        d.desc:SetText(T("|cff777777(No description)|r"))
     else
         d.desc:SetText(desc)
     end
     descChild:SetHeight(math.max((d.desc:GetStringHeight() or 0) + 8, 80))
 
-    -- 내 개인 메모: 같은 일정을 보는 동안 입력 중인 글을 덮어쓰지 않음
+    -- private note: don't overwrite what is being typed while the same event is shown
     if d.memoKey ~= data.key then
         d.memoKey = data.key
         d.memoBox:SetText(data.key and DB.memos[data.key] or "")
@@ -1414,12 +1754,12 @@ local function FillDetail(data)
     end)
 
     d.curList, d.curMeta, d.curTitle = list, meta, data.title
-    -- 집계: 응답별 인원, 직업별 인원(수락), 로그 평균/역할별 평균
+    -- totals: count per response, per class (accepted), log average overall/per role
     local cnt = { accept = 0, decline = 0, tentative = 0, pending = 0 }
     local classCount = {}
     local S = Scores()
     local wd = diff and diff.wcl
-    -- 점수를 어느 레이드 기준으로 볼지: 수동 지정이 있으면 그것, 없으면 일정의 장소
+    -- which raid the scores use: the manual basis if set, otherwise the event location
     local ov = LG.Ov(data.key)
     local zoneId, zoneName = LG.ZoneId((ov and ov.label) or (meta and meta.label))
     local logN, logSum, mixed = 0, 0, nil
@@ -1445,71 +1785,71 @@ local function FillDetail(data)
         end
     end
 
-    d.sumStatus:SetText(string.format("%s %d  %s %d  %s %d  |cffc9cdd8응답없음 %d|r  (총 %d명)",
-        Paint("수락", "accept"), cnt.accept, Paint("미정", "tentative"), cnt.tentative,
-        Paint("거절", "decline"), cnt.decline, cnt.pending, #list))
+    d.sumStatus:SetText(string.format(T("%s %d  %s %d  %s %d  |cffc9cdd8No reply %d|r  (total %d)"),
+        Paint(T("Accepted"), "accept"), cnt.accept, Paint(T("Tentative"), "tentative"), cnt.tentative,
+        Paint(T("Declined"), "decline"), cnt.decline, cnt.pending, #list))
 
-    -- 목표 인원: 신화 20명, 영웅/일반 30명
+    -- target size: mythic 20, heroic/normal 30
     local target = diff and diff.size
     if target then
         local short = target - cnt.accept
         local tail
-        if short > 0 then tail = "|cfff07272부족 " .. short .. "명|r"
-        elseif short < 0 then tail = "|cffff9f1a초과 " .. (-short) .. "명|r"
-        else tail = "|cff6fdc8c인원 충족|r" end
-        d.sumTarget:SetText(string.format("목표 %d명 (%s)  수락 %d명  %s", target, diff.name, cnt.accept, tail))
+        if short > 0 then tail = T("|cfff07272Short ") .. short .. T("|r")
+        elseif short < 0 then tail = T("|cffff9f1aOver ") .. (-short) .. T("|r")
+        else tail = T("|cff6fdc8cFull|r") end
+        d.sumTarget:SetText(string.format(T("Target %d (%s)  Accepted %d  %s"), target, diff.name, cnt.accept, tail))
     else
         d.sumTarget:SetText("")
     end
 
     if not S then
-        d.sumLog:SetText("|cff999999로그 데이터 없음 (WarbandCalendarData.lua)|r")
+        d.sumLog:SetText(T("|cff999999No log data (WarbandCalendarData.lua)|r"))
     elseif not wd then
-        d.sumLog:SetText("|cff999999난이도를 알 수 없어 로그 평균을 계산할 수 없어요|r")
+        d.sumLog:SetText(T("|cff999999Unknown difficulty, so the log average can't be calculated|r"))
     else
-        d.sumLog:SetText(string.format("%s 평균 %s  ·  로그 %d/%d명", diff.name, logN > 0 and ParseText(logSum / logN) or "|cff777777-|r", logN, cnt.accept))
+        d.sumLog:SetText(string.format(T("%s avg %s  ·  logs %d/%d"), diff.name, logN > 0 and ParseText(logSum / logN) or "|cff777777-|r", logN, cnt.accept))
     end
 
-    -- 로그 점수의 기준(레이드 + 난이도)과, 공대장이 다르게 적었을 때의 경고
+    -- log score basis (raid + difficulty) and warnings when the raid leader wrote something else
     do
         local base = (ov and ov.label) or (meta and meta.label)
         local shown = zoneName or LG.RaidBase(base)
         if shown == "" then shown = nil end
         local txt
         if not S then
-            txt = "|cff999999로그 기준: 점수 데이터를 먼저 받아 오세요|r"
+            txt = T("|cff999999Log basis: download score data first|r")
         else
-            txt = "로그 기준: " .. (shown or "|cff999999레이드 모름|r")
+            txt = T("Log basis: ") .. (shown or T("|cff999999Unknown raid|r"))
                 .. (diff and ("  " .. string.format("|cff%02x%02x%02x%s|r",
                     Byte(diff.color[1]), Byte(diff.color[2]), Byte(diff.color[3]), diff.name)) or "")
-                .. (manual and "  |cffffd100(수동 지정)|r" or "")
+                .. (manual and T("  |cffffd100(manual)|r") or "")
         end
         local warns = {}
         local da, db = LG.DiffConflict(meta, data.title)
         if da and db and not manual then
-            warns[#warns + 1] = string.format("난이도가 달라요 · 장소 %s / 제목 %s", DIFFICULTY[da].name, DIFFICULTY[db].name)
+            warns[#warns + 1] = string.format(T("Difficulty mismatch · location %s / title %s"), DIFFICULTY[da].name, DIFFICULTY[db].name)
         end
         local ra, rb = LG.RaidConflict(meta, data.title)
         if ra and rb and not manual then
-            warns[#warns + 1] = string.format("레이드가 달라요 · 장소 %s / 제목 %s", ra, rb)
+            warns[#warns + 1] = string.format(T("Raid mismatch · location %s / title %s"), ra, rb)
         end
         if mixed and not zoneId then
-            warns[#warns + 1] = string.format("이 레이드 점수가 없어 %s 점수로 보여 줘요", mixed)
+            warns[#warns + 1] = string.format(T("No scores for this raid, showing %s scores"), mixed)
         elseif mixed then
-            warns[#warns + 1] = string.format("일부 %s 점수", mixed)
+            warns[#warns + 1] = string.format(T("some %s scores"), mixed)
         end
         if #warns > 0 then txt = txt .. "\n|cffff9f1a! " .. table.concat(warns, " / ") .. "|r" end
         d.logBase:SetText(txt)
         d.logBtn:Show()
-        d.logBtn:SetText(manual and "기준 고치기" or "기준 지정")
+        d.logBtn:SetText(manual and T("Fix basis") or T("Set basis"))
     end
 
     local rp = {}
     for _, code in ipairs({ "T", "H", "D" }) do
         local r = roles[code]
-        if r[1] > 0 then rp[#rp + 1] = string.format("%s %d명 %s", RoleText(code), r[1], ParseText(r[2] / r[1])) end
+        if r[1] > 0 then rp[#rp + 1] = string.format(T("%s ×%d  %s"), RoleText(code), r[1], ParseText(r[2] / r[1])) end
     end
-    d.sumRole:SetText(#rp > 0 and table.concat(rp, "   ") or "|cff777777역할별 평균: 로그 데이터 필요|r")
+    d.sumRole:SetText(#rp > 0 and table.concat(rp, "   ") or T("|cff777777Average by role: log data needed|r"))
 
     local function LocalClass(c) return (LOCALIZED_CLASS_NAMES_MALE and LOCALIZED_CLASS_NAMES_MALE[c]) or c end
     local cc = {}
@@ -1517,24 +1857,24 @@ local function FillDetail(data)
     table.sort(cc, function(a, b) if a.n ~= b.n then return a.n > b.n end return a.class < b.class end)
     local parts = {}
     for _, c in ipairs(cc) do parts[#parts + 1] = ColoredName(LocalClass(c.class), c.class) .. " " .. c.n end
-    d.sumClass:SetText(#parts > 0 and ("직업(수락): " .. table.concat(parts, "  ")) or "")
+    d.sumClass:SetText(#parts > 0 and (T("Classes (accepted): ") .. table.concat(parts, "  ")) or "")
 
-    -- 직업별로 최소 1명은 있어야 함 → 없는 직업 표시
+    -- at least one of every class → show the missing ones
     if diff then
         local missing = {}
         for _, c in ipairs(ALL_CLASSES) do
             if not classCount[c] then missing[#missing + 1] = ColoredName(LocalClass(c), c) end
         end
         if #missing > 0 then
-            d.sumMissing:SetText("|cfff07272필요 직업 (" .. #missing .. "):|r " .. table.concat(missing, ", "))
+            d.sumMissing:SetText(T("|cfff07272Missing classes (") .. #missing .. "):|r " .. table.concat(missing, ", "))
         else
-            d.sumMissing:SetText("|cff6fdc8c모든 직업이 1명 이상이에요|r")
+            d.sumMissing:SetText(T("|cff6fdc8cEvery class is covered|r"))
         end
     else
         d.sumMissing:SetText("")
     end
 
-    -- 참가자 행 (전원 표시, 넘치면 스크롤)
+    -- invitee rows (everyone; scrolls when it overflows)
     d.content:SetHeight(math.max(#list * ROW_H, 1))
     for i = 1, math.max(#list, #d.rows) do
         local p = list[i]
@@ -1547,7 +1887,7 @@ local function FillDetail(data)
             row.inv = p
             row.name:SetText((tag and ("|cff" .. ROLE_HEX[sc.r] .. "[" .. tag .. "]|r ") or "") .. ColoredName(ShortName(p.name), p.class)
                 .. ((p.mod == "MODERATOR" or p.mod == "CREATOR") and " |cffffd100★|r" or ""))
-            -- 다른 레이드 점수로 대신 보여 주는 사람은 * 로 구분
+            -- players shown with another raid's score are marked with *
             row.score:SetText(ParseText(e and e.b) .. ((e and p.other) and "|cffff9f1a*|r" or ""))
             row.status:SetText(Paint(STATUS[p.status] or "?", k))
             row:Show()
@@ -1556,11 +1896,11 @@ local function FillDetail(data)
         end
     end
 
-    -- 창 높이: 참가자 전원이 보이도록 키우고, 화면을 넘으면 스크롤
+    -- window height: grow to show everyone, scroll beyond the screen
     local need = 100 + #list * ROW_H + 24
     d:SetHeight(math.max(684, math.min(need, MaxDetailHeight())))
 
-    -- 응답/관리 버튼은 지금 접속한 캐릭터의 실시간 일정일 때만
+    -- response/manage buttons only for the logged-in character's live event
     d.accept:SetShown(data.live)
     d.decline:SetShown(data.live)
     d.tent:SetShown(data.live and data.ctype == "PLAYER")
@@ -1569,28 +1909,28 @@ local function FillDetail(data)
         d.presetSave:SetShown(#list > 0)
         d.presetInv:SetShown(canEdit and data.live and true or false)
     end
-    d.lock:SetText(data.locked and "잠금 해제" or "잠금")
+    d.lock:SetText(data.locked and T("Unlock") or T("Lock"))
 
     if data.live then
         d.note:SetText("")
     else
-        local lines = { "|cffff9f1a저장된 정보예요.|r 응답/관리는 해당 캐릭터로 접속해야 해요:" }
+        local lines = { T("|cffff9f1aSaved snapshot.|r Log in on that character to respond or manage:") }
         local chars = {}
         for _, c in ipairs(data.chars or {}) do chars[#chars + 1] = c end
         table.sort(chars, function(x, y) return (x.name or "") < (y.name or "") end)
         for _, c in ipairs(chars) do
             lines[#lines + 1] = "    ●  " .. ColoredName(c.name, c.class) .. "   " .. Paint(STATUS[c.status] or "?", Kind(c.status))
         end
-        if data.savedAt then lines[#lines + 1] = "|cff999999마지막 동기화 " .. date("%m/%d %H:%M", data.savedAt) .. "|r" end
+        if data.savedAt then lines[#lines + 1] = T("|cff999999Last synced ") .. date("%m/%d %H:%M", data.savedAt) .. "|r" end
         SetFS(d.note, 13, "OUTLINE")
         d.note:SetHeight(#lines * 18 + 6)
         d.note:SetText(table.concat(lines, "\n"))
-        local needH = 530 + #lines * 18 + 34 -- 캐릭터가 많아도 전부 보이도록 창을 키움
+        local needH = 530 + #lines * 18 + 34 -- grow the window so every character fits
         if needH > d:GetHeight() then d:SetHeight(needH) end
     end
 end
 
--- 지금 접속한 캐릭터의 실시간 일정으로 채우기
+-- fill from the logged-in character's live event
 function RenderDetail()
     local ok, info = pcall(C_Calendar.GetEventInfo)
     if not ok or not info then return end
@@ -1614,7 +1954,7 @@ function RenderDetail()
                  ctype = currentEv and currentEv.calendarType })
 end
 
--- 다른 캐릭터의 일정: 그 캐릭터로 접속했을 때 저장해 둔 정보로 채우기
+-- another character's event: fill from what was saved on that character
 local function RenderStored(ev)
     local y, m, dd = string.match(ev.key, "^(%d+)-(%d+)-(%d+)")
     local meta = DB.info[ev.key]
@@ -1634,7 +1974,7 @@ local function RenderStored(ev)
 end
 
 ---------------------------------------------------------------------
--- 응답 (수락/미정/거절) + 관리 기능
+-- responses (accept/tentative/decline) + management
 ---------------------------------------------------------------------
 local function ApplyMyStatus(ev, status)
     local t = ev.startTime
@@ -1655,8 +1995,8 @@ local function ApplyMyStatus(ev, status)
 end
 
 local function Respond(kind)
-    if not currentEv then Say("먼저 일정을 열어 주세요."); return end
-    -- 기본 달력 UI를 (화면에 띄우지 않고) 미리 불러 둠: 달력 API가 이게 있어야 반응하는 경우가 있음
+    if not currentEv then Say(T("Open an event first.")); return end
+    -- preload the Blizzard calendar UI (without showing it): some calendar APIs only respond with it loaded
     if Calendar_LoadUI and not CalendarFrame then pcall(Calendar_LoadUI) end
     local ct = currentEv.calendarType
     local fname, newStatus
@@ -1669,7 +2009,7 @@ local function Respond(kind)
     end
     if not Cal(fname) then return end
 
-    ApplyMyStatus(currentEv, newStatus) -- 서버 응답 전에도 화면에 바로 반영
+    ApplyMyStatus(currentEv, newStatus) -- show it right away, before the server answers
     if f:IsShown() then Refresh() end
     local live = currentLive
     C_Timer.After(0.7, function()
@@ -1678,7 +2018,7 @@ local function Respond(kind)
     C_Timer.After(2.0, function()
         local cur = live and C_Calendar.GetDayEvent(0, live.day, live.index)
         if cur and cur.inviteStatus ~= newStatus then
-            Say("응답이 서버에 아직 반영되지 않은 것 같아요. 인게임 달력에서 상태를 확인해 주세요.")
+            Say(T("The server doesn't seem to have your response yet. Check the status in the game calendar."))
         end
     end)
 end
@@ -1691,11 +2031,11 @@ local function MakeBtn(label, x, w, onClick, bottom)
     return b
 end
 
-d.accept = MakeBtn(Paint("수락", "accept"), 16, 116, function() Respond("accept") end)
-d.tent = MakeBtn(Paint("미정", "tentative"), 140, 116, function() Respond("tentative") end)
-d.decline = MakeBtn(Paint("거절", "decline"), 264, 116, function() Respond("decline") end)
+d.accept = MakeBtn(Paint(T("Accepted"), "accept"), 16, 116, function() Respond("accept") end)
+d.tent = MakeBtn(Paint(T("Tentative"), "tentative"), 140, 116, function() Respond("tentative") end)
+d.decline = MakeBtn(Paint(T("Declined"), "decline"), 264, 116, function() Respond("decline") end)
 
--- 관리 줄: 이름으로 초대 / 잠금 / 삭제
+-- management row: invite by name / lock / delete
 d.mgr = {}
 local eb = CreateFrame("EditBox", nil, d, "InputBoxTemplate")
 eb:SetSize(104, 26); eb:SetAutoFocus(false); eb:SetMaxLetters(48)
@@ -1710,16 +2050,16 @@ local function DoInvite()
 end
 eb:SetScript("OnEnterPressed", function(self) DoInvite(); self:ClearFocus() end)
 
-d.invite = MakeBtn("초대", 132, 56, DoInvite, 52); d.mgr[#d.mgr + 1] = d.invite
-d.lock = MakeBtn("잠금", 192, 80, function() d.ToggleLock() end, 52); d.mgr[#d.mgr + 1] = d.lock
-d.delete = MakeBtn("|cfff07272일정 삭제|r", 276, 104, function()
+d.invite = MakeBtn(T("Invite"), 132, 56, DoInvite, 52); d.mgr[#d.mgr + 1] = d.invite
+d.lock = MakeBtn(T("Lock"), 192, 80, function() d.ToggleLock() end, 52); d.mgr[#d.mgr + 1] = d.lock
+d.delete = MakeBtn(T("|cfff07272Delete event|r"), 276, 104, function()
     StaticPopup_Show("WARBANDCAL_DELETE", (currentEv and currentEv.title) or "")
 end, 52); d.mgr[#d.mgr + 1] = d.delete
 
-d.edit = MakeBtn("일정 수정", 16, 96, function() d.OpenEditor("edit") end, 88)
+d.edit = MakeBtn(T("Edit event"), 16, 96, function() d.OpenEditor("edit") end, 88)
 d.mgr[#d.mgr + 1] = d.edit
 local wlabel = FS(dui, 13, "LEFT")
-wlabel:SetPoint("BOTTOMLEFT", d, "BOTTOMLEFT", 124, 97); wlabel:SetText("매주 복사:")
+wlabel:SetPoint("BOTTOMLEFT", d, "BOTTOMLEFT", 124, 97); wlabel:SetText(T("Repeat weekly:"))
 d.mgr[#d.mgr + 1] = wlabel
 d.weeks = CreateFrame("EditBox", nil, d, "InputBoxTemplate")
 d.weeks:SetSize(34, 24); d.weeks:SetAutoFocus(false); d.weeks:SetNumeric(true); d.weeks:SetMaxLetters(2)
@@ -1727,14 +2067,14 @@ d.weeks:SetText("4"); d.weeks:SetPoint("BOTTOMLEFT", d, "BOTTOMLEFT", 200, 91)
 RegFont(d.weeks, 13, "")
 d.mgr[#d.mgr + 1] = d.weeks
 local wlabel2 = FS(dui, 13, "LEFT")
-wlabel2:SetPoint("BOTTOMLEFT", d, "BOTTOMLEFT", 238, 97); wlabel2:SetText("주")
+wlabel2:SetPoint("BOTTOMLEFT", d, "BOTTOMLEFT", 238, 97); wlabel2:SetText(T("weeks"))
 d.mgr[#d.mgr + 1] = wlabel2
-d.copy = MakeBtn("주간 복사", 262, 100, function() d.AskCopy() end, 88)
+d.copy = MakeBtn(T("Copy weekly"), 262, 100, function() d.AskCopy() end, 88)
 d.mgr[#d.mgr + 1] = d.copy
 
 StaticPopupDialogs["WARBANDCAL_DELETE"] = {
-    text = "이 일정을 삭제할까요?\n%s",
-    button1 = "삭제", button2 = "취소",
+    text = T("Delete this event?\n%s"),
+    button1 = T("Delete"), button2 = T("Cancel"),
     OnAccept = function()
         d.DeleteCurrent()
     end,
@@ -1745,9 +2085,9 @@ for _, w in ipairs(d.mgr) do w:Hide() end
 
 function OpenDetail(ev)
     if not selDay then return end
-    busy, queue, queued = nil, {}, {} -- 사용자가 직접 열 때는 백그라운드 보강 중단
+    busy, queue, queued = nil, {}, {} -- stop the background fill-in when the user opens something
     menu:Hide(); catcher:Hide()
-    -- 지금 접속한 캐릭터의 실시간 달력에서 같은 일정을 찾음
+    -- find the same event in the logged-in character's live calendar
     for i = 1, C_Calendar.GetNumDayEvents(0, selDay) do
         local live = C_Calendar.GetDayEvent(0, selDay, i)
         if live and ALLOWED[live.calendarType] and live.startTime
@@ -1762,14 +2102,14 @@ function OpenDetail(ev)
             return
         end
     end
-    -- 지금 캐릭터에게는 없는 일정 → 다른 캐릭터로 접속했을 때 저장해 둔 정보를 보여줌
+    -- event not on this character → show what was saved on another character
     currentEv, currentLive = nil, nil
     RenderStored(ev)
     d:Show()
 end
 
 ---------------------------------------------------------------------
--- 백그라운드 보강: 모르는 공격대/던전 일정을 하나씩 열어 난이도와 참가자를 읽음
+-- Background fill-in: open unknown raid/dungeon events one by one to read difficulty and invitees
 ---------------------------------------------------------------------
 local function NextSoon() C_Timer.After(0.4, ProcessQueue) end
 
@@ -1780,7 +2120,7 @@ function ProcessQueue()
     queued[item.key] = nil
     tries[item.key] = (tries[item.key] or 0) + 1
 
-    -- 그 사이 달을 넘겼거나 목록이 바뀌었으면 건너뜀
+    -- skip if the month or the list changed meanwhile
     local mi = C_Calendar.GetMonthInfo(item.offset)
     local ev = mi and C_Calendar.GetDayEvent(item.offset, item.day, item.index)
     if not ev or not ev.startTime
@@ -1791,14 +2131,14 @@ function ProcessQueue()
     busy = item
     C_Calendar.OpenEvent(item.offset, item.day, item.index)
     C_Timer.After(4, function()
-        if busy == item then busy = nil; ProcessQueue() end -- 응답이 없으면 다음으로
+        if busy == item then busy = nil; ProcessQueue() end -- no answer → move on
     end)
 end
 
 local function FinishEnrich()
     local item = busy
     CacheEventInfo(C_Calendar.GetEventInfo(), item.key)
-    -- 참가자 목록은 일정이 열린 뒤 조금 있다가 도착하므로 잠깐 기다렸다가 읽음
+    -- the invite list arrives a little after the event opens, so wait briefly before reading
     C_Timer.After(1.0, function()
         if busy ~= item then return end
         CaptureRoster(item.key)
@@ -1810,7 +2150,7 @@ local function FinishEnrich()
 end
 
 ---------------------------------------------------------------------
--- 미니맵 버튼 (드래그로 위치 이동, 왼쪽 클릭: 열기/닫기, 오른쪽 클릭: 새로고침)
+-- Minimap button (drag to move, left-click: open/close, right-click: refresh)
 ---------------------------------------------------------------------
 local atan2 = math.atan2 or function(y, x) return math.atan(y, x) end
 local mm = CreateFrame("Button", "WarbandCalendarMinimapButton", Minimap)
@@ -1820,7 +2160,7 @@ mm:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 mm:RegisterForDrag("LeftButton")
 mm.cal = MakeCalIcon(mm, 22)
 mm.cal:SetPoint("CENTER", 0, 1)
-local function UpdateMinimapDay() -- 오늘 날짜(서버 기준)를 아이콘에 표시
+local function UpdateMinimapDay() -- show today's date (server time) on the icon
     local now = C_DateAndTime.GetCurrentCalendarTime()
     if now then mm.cal:SetDay(now.monthDay) end
 end
@@ -1861,27 +2201,27 @@ end)
 mm:SetScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_LEFT")
     GameTooltip:AddLine("Warband Calendar")
-    GameTooltip:AddLine("왼쪽 클릭: 달력 열기/닫기", 1, 1, 1)
-    GameTooltip:AddLine("오른쪽 클릭: 새로고침", 1, 1, 1)
-    GameTooltip:AddLine("Shift+오른쪽 클릭: 설정", 1, 1, 1)
-    GameTooltip:AddLine("드래그: 위치 이동", 1, 1, 1)
+    GameTooltip:AddLine(T("Left-click: open/close calendar"), 1, 1, 1)
+    GameTooltip:AddLine(T("Right-click: refresh"), 1, 1, 1)
+    GameTooltip:AddLine(T("Shift+right-click: settings"), 1, 1, 1)
+    GameTooltip:AddLine(T("Drag: move"), 1, 1, 1)
     GameTooltip:Show()
 end)
 mm:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
 ---------------------------------------------------------------------
--- 일정 만들기 / 수정 / 삭제 / 초대 / 매주 복사
---  · 새 일정: 달력 오른쪽 위 '새 일정' 버튼, 날짜 칸 더블클릭, /wcal new
---  · 만들기·수정이 끝나면 그 일정의 세부 창으로 자동 이동
---  ※ 달력 작업은 한 번에 하나씩만 처리되어서, 여러 개를 할 때는 끝날 때까지 기다리며 차례로 보내요.
+-- Create / edit / delete / invite / weekly copy
+-- · new event: 'New event' button at the top right, double-click a day, /wcal new
+-- · after creating/editing, the event's details open automatically
+-- ※ the calendar handles one action at a time, so multiple actions are sent in turn, waiting for each to finish.
 ---------------------------------------------------------------------
 local function BuildEditor()
-    local EVTYPES = { [0] = "공격대", [1] = "던전", [2] = "PvP", [3] = "모임", [4] = "기타" }
+    local EVTYPES = { [0] = T("Raid"), [1] = T("Dungeon"), [2] = "PvP", [3] = T("Meeting"), [4] = T("Other") }
     local DIFF_FILTERS = {
-        { name = "전체", ids = nil },
-        { name = "신화", ids = { [16] = true, [23] = true, [8] = true } },
-        { name = "영웅", ids = { [15] = true, [2] = true } },
-        { name = "일반", ids = { [14] = true, [1] = true } },
+        { name = T("All"), ids = nil },
+        { name = T("Mythic"), ids = { [16] = true, [23] = true, [8] = true } },
+        { name = T("Heroic"), ids = { [15] = true, [2] = true } },
+        { name = T("Normal"), ids = { [14] = true, [1] = true } },
     }
     local E = CreateFrame("Frame", "WarbandCalendarEditor", UIParent, "BasicFrameTemplateWithInset")
     E:SetSize(560, 700)
@@ -1892,7 +2232,7 @@ local function BuildEditor()
     E:SetScript("OnDragStart", E.StartMoving)
     E:SetScript("OnDragStop", E.StopMovingOrSizing)
     E:Hide()
-    if E.SetTitle then E:SetTitle("일정 만들기 / 수정") elseif E.TitleText then E.TitleText:SetText("일정 만들기 / 수정") end
+    if E.SetTitle then E:SetTitle(T("Create / edit event")) elseif E.TitleText then E.TitleText:SetText(T("Create / edit event")) end
     tinsert(UISpecialFrames, "WarbandCalendarEditor")
     if E.Inset then E.Inset:Hide() end
     local bgf = CreateFrame("Frame", nil, E)
@@ -1924,15 +2264,15 @@ local function BuildEditor()
         return b
     end
 
-    Label("제목", 24, -44)
+    Label(T("Title"), 24, -44)
     local titleEB = Edit(24, -64, 490, false, 60)
-    Label("날짜 (년 / 월 / 일)", 24, -104)
+    Label(T("Date (year / month / day)"), 24, -104)
     local yEB, moEB, dEB = Edit(24, -124, 64, true, 4), Edit(100, -124, 40, true, 2), Edit(152, -124, 40, true, 2)
-    Label("시간 (24시간제, 시 : 분)", 290, -104)
+    Label(T("Time (24h, hour : minute)"), 290, -104)
     local hEB, miEB = Edit(290, -124, 40, true, 2), Edit(342, -124, 40, true, 2)
 
-    -- 종류: 한눈에 보이는 선택 버튼
-    Label("종류", 24, -166)
+    -- type: buttons visible at a glance
+    Label(T("Type"), 24, -166)
     local typeBtns = {}
     local mode, etype, filterIdx, expOnly, texAll, texSel, maxExp = "new", 0, 1, true, {}, nil, 0
     local Redraw -- forward declaration
@@ -1956,8 +2296,8 @@ local function BuildEditor()
         typeBtns[t] = Btn(EVTYPES[t], 24 + t * 102, -188, 96, function() SetType(t) end)
     end
 
-    -- 공격대/던전: 난이도 필터 + 현재 확장팩 보기 + 목록에서 고르기
-    local listLabel = Label("공격대 / 던전 (목록에서 눌러 고르세요)", 24, -226)
+    -- raid/dungeon: difficulty filter + current expansion toggle + pick from list
+    local listLabel = Label(T("Raid / dungeon (click one in the list)"), 24, -226)
     local filterBtns = {}
     for i = 1, #DIFF_FILTERS do
         filterBtns[i] = Btn(DIFF_FILTERS[i].name, 24 + (i - 1) * 76, -248, 70, function() filterIdx = i; Redraw() end)
@@ -1968,12 +2308,12 @@ local function BuildEditor()
     lb.onSelect = function(v) texSel = v; Redraw() end
     local emptyFS = FS(eui, 13, "CENTER")
     emptyFS:SetPoint("TOPLEFT", E, "TOPLEFT", 24, -330); emptyFS:SetWidth(510)
-    emptyFS:SetText("|cff999999(조건에 맞는 장소가 없어요. 난이도 필터나 '현재 확장팩만 보기'를 바꿔 보세요)|r")
+    emptyFS:SetText(T("|cff999999(Nothing matches. Try another difficulty filter or toggle 'Current expansion only'.)|r"))
 
-    -- 공격대 찾기(LFR) 항목은 일정 만들기에 쓰지 않으므로 목록에서 뺌
+    -- LFR entries aren't used for events, so leave them out
     local function IsLfr(t) return t.isLfr or t.difficultyId == 17 or t.difficultyId == 7 or t.difficultyId == 151 end
 
-    -- '난이도 + 공격대 이름' 으로 표시 (난이도는 등급 색). 이름에 이미 '(신화)' 가 있으면 중복되지 않게 뺌
+    -- shown as 'difficulty + raid name' (difficulty in quality color); drop a duplicate '(Mythic)' already in the name
     local function ItemText(t)
         local idx = DIFF_BY_ID[t.difficultyId]
         local dd = idx and DIFFICULTY[idx]
@@ -1994,7 +2334,7 @@ local function BuildEditor()
                 items[#items + 1] = { text = text, value = i, exp = t.expansionLevel or 0, rank = rank, base = base }
             end
         end
-        -- 최신 확장팩 → 공격대 이름 → 신화·영웅·일반 순
+        -- newest expansion → raid name → mythic, heroic, normal
         table.sort(items, function(a, b)
             if a.exp ~= b.exp then return a.exp > b.exp end
             if a.base ~= b.base then return a.base < b.base end
@@ -2011,7 +2351,7 @@ local function BuildEditor()
             b:SetShown(raidLike)
             b:SetText((i == filterIdx and "|cffffd100● |r" or "") .. DIFF_FILTERS[i].name)
         end
-        expBtn:SetText(expOnly and "현재 확장팩만 보기: 켬" or "현재 확장팩만 보기: 끔")
+        expBtn:SetText(expOnly and T("Current expansion only: On") or T("Current expansion only: Off"))
         if raidLike then
             local items = FilteredItems()
             lb:SetItems(items, texSel)
@@ -2021,7 +2361,7 @@ local function BuildEditor()
         end
     end
 
-    Label("설명 (초청 메모)", 24, -428)
+    Label(T("Description"), 24, -428)
     local dbox = CreateFrame("Frame", nil, E)
     dbox:SetPoint("TOPLEFT", E, "TOPLEFT", 24, -448); dbox:SetSize(510, 84)
     local dt = dbox:CreateTexture(nil, "BACKGROUND")
@@ -2032,7 +2372,7 @@ local function BuildEditor()
     descEB:SetPoint("TOPLEFT", dbox, "TOPLEFT", 6, -6); descEB:SetPoint("BOTTOMRIGHT", dbox, "BOTTOMRIGHT", -6, 6)
     descEB:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
 
-    local inviteLabel = Label("초대할 캐릭터 (쉼표로 구분 · 새 일정을 만든 직후 자동으로 초대해요)", 24, -540)
+    local inviteLabel = Label(T("Characters to invite (comma-separated · invited right after the event is created)"), 24, -540)
     local inviteEB = Edit(24, -562, 360, false, 400)
     local noteFS = FS(eui, 12, "LEFT", "")
     noteFS:SetPoint("TOPLEFT", E, "TOPLEFT", 24, -598); noteFS:SetSize(510, 40)
@@ -2047,7 +2387,7 @@ local function BuildEditor()
         return names
     end
 
-    -- 서버에 반영된 뒤 달력을 다시 읽음
+    -- re-read the calendar once the server has it
     local function Reload()
         for _, wait in ipairs({ 1.0, 3.0 }) do
             C_Timer.After(wait, function()
@@ -2058,7 +2398,7 @@ local function BuildEditor()
         end
     end
 
-    -- 해당 일정의 세부 창으로 자동 이동 (달력 데이터가 올 때까지 잠시 기다리며 다시 시도)
+    -- open that event's details automatically (retry briefly until the calendar data arrives)
     local function GotoEvent(key, onOpen)
         local base = BaseKey(key)
         local y, m, dd = string.match(key, "^(%d+)-(%d+)-(%d+)")
@@ -2073,7 +2413,7 @@ local function BuildEditor()
             local found
             for _, ev in ipairs(GetDay(viewYear, viewMonth, selDay)) do
                 if ev.key == key then found = ev; break end
-                -- 새로 만든 일정은 ID를 모르므로 제목·시간이 같은 것 중 가장 새 일정을 찾음
+                -- a new event's ID is unknown, so take the newest one with the same title and time
                 if ev.base == base and (not found or (ev.id or 0) > (found.id or 0)) then found = ev end
             end
             if found then
@@ -2082,18 +2422,18 @@ local function BuildEditor()
             elseif tries < 10 then
                 C_Timer.After(1.0, attempt)
             else
-                Say("바뀐 일정을 달력에서 찾지 못했어요. 달력을 새로고침(미니맵 버튼 오른쪽 클릭)해 보세요.")
+                Say(T("Couldn't find the updated event. Refresh the calendar (right-click the minimap button)."))
             end
         end
         C_Timer.After(1.2, attempt)
     end
     d.GotoEvent = GotoEvent
 
-    -- 사람 초대: 한 명씩 차례로 (달력이 이전 작업을 끝낼 때까지 기다림)
+    -- invite players one at a time (waiting for the calendar to finish each)
     function d.InviteNames(names)
         if #names == 0 then return end
         if not d:IsShown() or d.stored or not currentEv then
-            Say("초대하려면 그 일정의 세부 창을 열어 둔 상태여야 해요.")
+            Say(T("To invite, that event's detail window must be open."))
             return
         end
         if Calendar_LoadUI and not CalendarFrame then pcall(Calendar_LoadUI) end
@@ -2101,9 +2441,9 @@ local function BuildEditor()
         for _, nm in ipairs(names) do
             steps[#steps + 1] = { invite = true, delay = 0.8, fn = function() Cal("EventInvite", nm) end }
         end
-        Say(#names .. "명을 차례로 초대해요...")
+        Say(#names .. T(" invite(s) will be sent one by one..."))
         CalQ.Run(steps, function()
-            Say("초대를 모두 보냈어요. (이미 초대된 사람은 무시돼요)")
+            Say(T("All invites sent. (Already-invited players are skipped.)"))
             C_Timer.After(0.8, function() if d:IsShown() and not d.stored then RenderDetail() end end)
         end)
     end
@@ -2111,23 +2451,23 @@ local function BuildEditor()
     local confirmedOverlap = false
     local function Save()
         local title = Trim(titleEB:GetText())
-        if title == "" then Say("제목을 입력해 주세요."); return end
+        if title == "" then Say(T("Enter a title.")); return end
         local y, m, dd = tonumber(yEB:GetText()), tonumber(moEB:GetText()), tonumber(dEB:GetText())
         local h, mi = tonumber(hEB:GetText()), tonumber(miEB:GetText())
         if not (y and m and dd and h and mi) or m < 1 or m > 12 or dd < 1 or dd > DaysIn(y, m)
             or h < 0 or h > 23 or mi < 0 or mi > 59 then
-            Say("날짜와 시간을 확인해 주세요. (월 1~12, 일은 그 달의 일수, 시 0~23, 분 0~59)")
+            Say(T("Check the date and time. (month 1-12, day within the month, hour 0-23, minute 0-59)"))
             return
         end
         if (etype == 0 or etype == 1) and #texAll > 0 and not texSel then
-            Say("공격대/던전 목록에서 장소(난이도)를 눌러 골라 주세요.")
+            Say(T("Pick a location (difficulty) from the raid/dungeon list."))
             return
         end
         if mode == "edit" and (not d:IsShown() or d.stored) then
-            Say("수정하려면 일정 세부 창을 열어 둔 상태여야 해요.")
+            Say(T("To edit, the event's detail window must be open."))
             return
         end
-        -- 같은 날짜·시간에 이미 다른 일정이 있으면 먼저 물어봄
+        -- ask first if another event already exists at that date and time
         if not confirmedOverlap then
             local clash = {}
             for _, e in ipairs(GetDay(y, m, dd)) do
@@ -2145,7 +2485,7 @@ local function BuildEditor()
         local names = (mode == "new") and d.ParseNames(inviteEB:GetText()) or {}
         local ok = true
         if mode == "new" then
-            if d:IsShown() then d:Hide() end -- 열려 있던 일정과 헷갈리지 않게 닫기
+            if d:IsShown() then d:Hide() end -- close the open event so it isn't confused with this one
             ok = Cal("CreatePlayerEvent")
         end
         ok = ok and Cal("EventSetTitle", title) and Cal("EventSetDescription", descEB:GetText() or "")
@@ -2155,11 +2495,11 @@ local function BuildEditor()
             if mode == "new" then ok = Cal("AddEvent") else ok = Cal("UpdateEvent") end
         end
         if not ok then
-            Say("저장하지 못했어요. 와우가 애드온의 일정 저장을 막은 것일 수 있어요. '기본 달력에서 열기'를 사용해 주세요.")
+            Say(T("Couldn't save. WoW may have blocked the addon from saving events. Use 'Open in Blizzard calendar'."))
             return
         end
-        if oldKey then DB.info[oldKey] = nil end -- 장소/난이도가 바뀌었을 수 있으니 다시 읽게 함
-        Say(mode == "new" and "새 일정을 만들었어요. 잠시 뒤 세부 창으로 이동해요." or "일정을 수정했어요. 잠시 뒤 세부 창으로 이동해요.")
+        if oldKey then DB.info[oldKey] = nil end -- location/difficulty may have changed, so read it again
+        Say(mode == "new" and T("Event created. Opening its details in a moment.") or T("Event updated. Opening its details in a moment."))
         E:Hide()
         Reload()
         local newKey = EventKey(DateKey(y, m, dd), h, mi, title)
@@ -2167,18 +2507,18 @@ local function BuildEditor()
     end
 
     StaticPopupDialogs["WARBANDCAL_OVERLAP"] = {
-        text = "|cffff9f1a경고|r  %s 에 이미 다른 일정이 있어요:\n%s\n\n그래도 저장할까요?",
-        button1 = "저장", button2 = "취소",
+        text = T("|cffff9f1aWarning|r  There is already an event at %s:\n%s\n\nSave anyway?"),
+        button1 = T("Save"), button2 = T("Cancel"),
         OnAccept = function() confirmedOverlap = true; Save() end,
         timeout = 0, whileDead = true, hideOnEscape = true,
     }
-    local saveBtn = Btn("저장", 24, -644, 150, Save)
-    Btn("취소", 184, -644, 110, function() E:Hide() end)
-    Btn("기본 달력에서 열기", 304, -644, 230, function()
-        if ToggleCalendar then pcall(ToggleCalendar) else Say("기본 달력을 열 수 없어요.") end
+    local saveBtn = Btn(T("Save"), 24, -644, 150, Save)
+    Btn(T("Cancel"), 184, -644, 110, function() E:Hide() end)
+    Btn(T("Open in Blizzard calendar"), 304, -644, 230, function()
+        if ToggleCalendar then pcall(ToggleCalendar) else Say(T("Can't open the Blizzard calendar.")) end
     end)
 
-    -- 프리셋 불러오기: 초대 명단(+ 설정에 따라 제목·장소·시간·설명)을 한 번에 채움
+    -- load preset: fill the invite list (+ title, location, time, description depending on settings)
     local function ApplyPreset(p, all)
         local names = PR.InviteNames(p, all)
         inviteEB:SetText(table.concat(names, ", "))
@@ -2200,14 +2540,14 @@ local function BuildEditor()
                 Redraw()
             end
         end
-        Say(string.format("프리셋 '%s' 를 불러왔어요. 초대 %d명%s", p.name, #names,
-            (t and PR.Opt("tpl")) and " · 제목/장소/시간도 채웠어요" or ""))
+        Say(string.format(T("Loaded preset '%s'. %d to invite%s"), p.name, #names,
+            (t and PR.Opt("tpl")) and T(" · title/location/time filled in") or ""))
     end
 
     local importBtn
-    importBtn = Btn("프리셋 불러오기", 394, -562, 140, function()
+    importBtn = Btn(T("Load preset"), 394, -562, 140, function()
         local items = PR.MenuItems(ApplyPreset)
-        items[#items + 1] = { text = "|cffffd100프리셋 관리…|r", fn = function() PR.OpenManager() end }
+        items[#items + 1] = { text = T("|cffffd100Manage presets…|r"), fn = function() PR.OpenManager() end }
         ShowMenu(importBtn, items, 300)
     end)
 
@@ -2224,7 +2564,7 @@ local function BuildEditor()
         if kind == "edit" then
             local ok, info = pcall(C_Calendar.GetEventInfo)
             if not ok or not info or not d:IsShown() or d.stored then
-                Say("먼저 수정할 일정의 세부 창을 열어 주세요."); return
+                Say(T("Open the details of the event to edit first.")); return
             end
             titleEB:SetText(info.title or ""); descEB:SetText(info.description or "")
             local t = info.time or {}
@@ -2232,11 +2572,11 @@ local function BuildEditor()
             etype = info.eventType or 4
             filterIdx, texSel = 1, info.textureIndex
             LoadTextures()
-            -- 지금 장소가 '현재 확장팩' 밖이면 필터를 꺼서 목록에 보이게 함
+            -- if the location is outside the current expansion, turn the filter off so it shows
             expOnly = true
             local tex = texSel and texAll[texSel]
             if tex and (tex.expansionLevel or 0) < maxExp then expOnly = false end
-            noteFS:SetText("※ 이미 만들어진 일정을 고쳐요. 초대받은 사람들에게도 변경이 반영돼요. 저장하면 이 일정의 세부 창으로 다시 돌아와요.")
+            noteFS:SetText(T("※ Editing an existing event. Invitees will see the changes. After saving you return to its details."))
         else
             titleEB:SetText(""); descEB:SetText(""); inviteEB:SetText("")
             local now = C_DateAndTime.GetCurrentCalendarTime()
@@ -2244,7 +2584,7 @@ local function BuildEditor()
             h, mi = 20, 0
             etype, filterIdx, expOnly, texSel = 0, 1, true, nil
             LoadTextures()
-            noteFS:SetText("※ 지금 접속한 캐릭터로 새 일정을 만들어요. 과거 시간은 만들 수 없어요. 만든 뒤 자동으로 세부 창이 열리고 초대를 보내요.")
+            noteFS:SetText(T("※ Creates a new event on this character. Past times aren't allowed. Its details open and invites go out automatically."))
         end
         yEB:SetText(tostring(y or "")); moEB:SetText(tostring(m or "")); dEB:SetText(tostring(dd or ""))
         hEB:SetText(tostring(h or "")); miEB:SetText(tostring(mi or ""))
@@ -2252,21 +2592,21 @@ local function BuildEditor()
         Redraw()
     end
 
-    -- 일정 잠금/해제: 잠금도 '수정'이라서 Set/Clear 뒤에 UpdateEvent(저장)를 해야 서버에 반영돼요
+    -- lock/unlock: locking is an edit, so UpdateEvent (save) must follow Set/Clear
     function d.ToggleLock()
         local ok, info = pcall(C_Calendar.GetEventInfo)
-        if not ok or not info or not d:IsShown() or d.stored then Say("잠글 일정의 세부 창을 먼저 열어 주세요."); return end
+        if not ok or not info or not d:IsShown() or d.stored then Say(T("Open the details of the event to lock first.")); return end
         local lock = not info.isLocked
         local key = d.curKey
         if lock then ok = Cal("EventSetLocked") else ok = Cal("EventClearLocked") end
         ok = ok and Cal("UpdateEvent")
         if not ok then
-            Say("잠금을 바꾸지 못했어요. 와우가 막은 것일 수 있어요. 기본 달력에서 바꿔 주세요.")
+            Say(T("Couldn't change the lock. WoW may have blocked it. Change it in the Blizzard calendar."))
             return
         end
-        Say(lock and "일정을 잠갔어요. 잠시 뒤 표시가 바뀌어요." or "잠금을 풀었어요. 잠시 뒤 표시가 바뀌어요.")
+        Say(lock and T("Event locked. The display updates in a moment.") or T("Event unlocked. The display updates in a moment."))
         if key and DB.info[key] then DB.info[key].locked = lock or nil end
-        for _, ch in pairs(DB.chars) do -- 화면에도 바로 반영
+        for _, ch in pairs(DB.chars) do -- show it right away
             for dk, evs in pairs(ch.events) do
                 for _, e in ipairs(evs) do
                     if EventKey(dk, e.hour, e.minute, e.title, e.id) == key then e.locked = lock or nil end
@@ -2275,12 +2615,12 @@ local function BuildEditor()
         end
         if f:IsShown() then Refresh() end
         Reload()
-        if key then GotoEvent(key) end -- 다시 열어서 서버 값으로 확인
+        if key then GotoEvent(key) end -- reopen to confirm the server value
     end
 
-    -- 일정 삭제: 내가 만든 일정은 ContextMenuEventRemove, 초대받은 일정은 RemoveEvent(내 달력에서만 제거)
+    -- delete: ContextMenuEventRemove for my own events, RemoveEvent for invites (removes it from my calendar only)
     function d.DeleteCurrent()
-        if not currentLive or d.stored or not currentEv then Say("삭제할 일정의 세부 창을 먼저 열어 주세요."); return end
+        if not currentLive or d.stored or not currentEv then Say(T("Open the details of the event to delete first.")); return end
         local key, live, t = d.curKey, currentLive, currentEv.startTime
         local can = false
         local okc, c = pcall(C_Calendar.ContextMenuEventCanRemove, 0, live.day, live.index)
@@ -2291,10 +2631,10 @@ local function BuildEditor()
             done = Cal("ContextMenuEventRemove")
         else
             done = Cal("RemoveEvent")
-            if done then Say("내가 만든 일정이 아니라서 내 달력에서만 제거했어요.") end
+            if done then Say(T("Not your event, so it was only removed from your calendar.")) end
         end
         if not done then return end
-        -- 화면/저장 정보에서도 바로 지움 (만든 사람이 지우면 모든 캐릭터의 저장본에서도)
+        -- remove it from the screen and saved data right away (from every character's snapshot when the creator deletes it)
         if key then
             DB.info[key] = nil; DB.roster[key] = nil; DB.memos[key] = nil
             local dk = DateKey(t.year, t.month, t.monthDay)
@@ -2312,13 +2652,13 @@ local function BuildEditor()
                 end
             end
         end
-        if can then Say("일정을 삭제했어요.") end
+        if can then Say(T("Event deleted.")) end
         d:Hide()
         if f:IsShown() then Refresh() end
         Reload()
     end
 
-    -- 매주 복사: 달력은 일정 생성을 빠르게 연달아 못 하므로, 한 주씩 끝나기를 기다렸다가 다음 주를 붙여 넣음
+    -- weekly copy: the calendar can't create events back to back, so each week waits for the previous one
     local copyState, pendingCopy = nil, nil
     local function WeekDate(start, k)
         local ts = time({ year = start.year, month = start.month, day = start.monthDay, hour = 12 }) + k * 7 * 86400
@@ -2329,13 +2669,13 @@ local function BuildEditor()
         local cur = C_Calendar.GetMonthInfo(0)
         if not cur then done(false); return end
         local off = (ty * 12 + tm) - (cur.year * 12 + cur.month)
-        if off < -1 or off > 1 then done(nil); return end -- 지금 보는 달에서 너무 멀면 건너뜀
+        if off < -1 or off > 1 then done(nil); return end -- skip weeks too far from the viewed month
         local before = C_Calendar.GetNumDayEvents(off, td)
         if not Cal("ContextMenuEventPaste", off, td) then done(false); return end
         CalQ.WaitIdle(function()
             C_Timer.After(1.5, function()
                 if C_Calendar.GetNumDayEvents(off, td) > before then done(true); return end
-                C_Timer.After(2.5, function() done(C_Calendar.GetNumDayEvents(off, td) > before) end) -- 한 번 더 확인
+                C_Timer.After(2.5, function() done(C_Calendar.GetNumDayEvents(off, td) > before) end) -- check once more
             end)
         end)
     end
@@ -2350,11 +2690,11 @@ local function BuildEditor()
             local k = queue[idx]
             if not k then
                 st.todo = st.failed
-                local msg = string.format("매주 복사를 마쳤어요: %d주 성공", st.done or 0)
+                local msg = string.format(T("Weekly copy finished: %d week(s) created"), st.done or 0)
                 if #st.failed > 0 then
-                    msg = msg .. string.format(", %d주 실패(%s주차). '주간 복사'를 다시 누르면 실패한 주부터 이어서 해요.", #st.failed, table.concat(st.failed, ","))
+                    msg = msg .. string.format(T(", %d failed (week %s). Press 'Copy weekly' again to resume from the failed week."), #st.failed, table.concat(st.failed, ","))
                 end
-                if st.skipped > 0 then msg = msg .. string.format(" (지금 보는 달에서 먼 %d주는 건너뜀 — 달을 넘긴 뒤 다시 복사하세요)", st.skipped) end
+                if st.skipped > 0 then msg = msg .. string.format(T(" (skipped %d week(s) too far from the viewed month — move to that month and copy again)"), st.skipped) end
                 Say(msg)
                 Reload()
                 if firstOk then
@@ -2363,7 +2703,7 @@ local function BuildEditor()
                 end
                 return
             end
-            Say(string.format("매주 복사 %d/%d주차...", k, st.weeks))
+            Say(string.format(T("Weekly copy: week %d/%d..."), k, st.weeks))
             PasteWeek(st, k, function(res)
                 if res == true then st.done = (st.done or 0) + 1; firstOk = firstOk or k
                 elseif res == false then st.failed[#st.failed + 1] = k
@@ -2374,8 +2714,8 @@ local function BuildEditor()
         step()
     end
     StaticPopupDialogs["WARBANDCAL_COPY"] = {
-        text = "'%s' 일정을 앞으로 %s주 동안 매주 같은 요일·시간에 복사할까요?\n(복사본이 실제 일정으로 만들어져요. 달력이 한 번에 하나씩만 처리해서 시간이 조금 걸려요)",
-        button1 = "복사", button2 = "취소",
+        text = T("Copy '%s' every week for the next %s weeks, same weekday and time?\n(The copies are real events. The calendar handles one at a time, so this takes a moment.)"),
+        button1 = T("Copy"), button2 = T("Cancel"),
         OnAccept = function()
             if not pendingCopy then return end
             local todo = {}
@@ -2387,11 +2727,11 @@ local function BuildEditor()
         timeout = 0, whileDead = true, hideOnEscape = true,
     }
     function d.AskCopy()
-        if not currentEv or not currentLive or d.stored then Say("먼저 복사할 일정의 세부 창을 열어 주세요."); return end
-        -- 지난번 복사에서 실패한 주가 남아 있으면 확인 없이 이어서 진행
+        if not currentEv or not currentLive or d.stored then Say(T("Open the details of the event to copy first.")); return end
+        -- if weeks failed last time, resume without asking
         if copyState and copyState.key == d.curKey and #copyState.todo > 0 then
             copyState.live = { day = currentLive.day, index = currentLive.index }
-            Say(string.format("남은 %d주를 이어서 복사해요.", #copyState.todo))
+            Say(string.format(T("Resuming: %d week(s) left to copy."), #copyState.todo))
             RunCopy(copyState)
             return
         end
@@ -2402,10 +2742,10 @@ local function BuildEditor()
         StaticPopup_Show("WARBANDCAL_COPY", currentEv.title or "", tostring(n))
     end
 
-    -- 새 일정을 만드는 방법들: 달력 오른쪽 위 큰 버튼, 날짜 칸 더블클릭, /wcal new
+    -- ways to create an event: big button at the top right, double-click a day, /wcal new
     local nb = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
     nb:SetSize(118, 26); nb:SetPoint("TOPLEFT", f, "TOPLEFT", PANEL_X + PANEL_W - 118, -75)
-    nb:SetText("+ 새 일정"); nb:SetScript("OnClick", function() d.OpenEditor("new") end)
+    nb:SetText(T("+ New event")); nb:SetScript("OnClick", function() d.OpenEditor("new") end)
     RegFont(nb:GetFontString(), 14, "")
     for _, c in ipairs(cells) do
         c:SetScript("OnDoubleClick", function(self)
@@ -2416,9 +2756,9 @@ end
 BuildEditor()
 
 ---------------------------------------------------------------------
--- 로그 기준 고르기 창
---  공대장이 일정 제목과 레이드 입구를 다르게 지정했을 때, 점수를 어느
---  레이드·난이도로 볼지 일정별로 직접 정해 둡니다. (DB.logOv)
+-- Log basis picker
+-- When the raid leader's title and raid location disagree, choose per event
+-- which raid and difficulty the scores use. (DB.logOv)
 ---------------------------------------------------------------------
 function LG.BuildPicker()
     local P = CreateFrame("Frame", "WarbandCalendarLogBase", UIParent, "BasicFrameTemplateWithInset")
@@ -2428,7 +2768,7 @@ function LG.BuildPicker()
     P:SetMovable(true); P:EnableMouse(true); P:RegisterForDrag("LeftButton")
     P:SetScript("OnDragStart", P.StartMoving); P:SetScript("OnDragStop", P.StopMovingOrSizing)
     P:SetClampedToScreen(true); P:Hide()
-    if P.SetTitle then P:SetTitle("로그 점수 기준") elseif P.TitleText then P.TitleText:SetText("로그 점수 기준") end
+    if P.SetTitle then P:SetTitle(T("Log score basis")) elseif P.TitleText then P.TitleText:SetText(T("Log score basis")) end
     local pui = CreateFrame("Frame", nil, P); pui:SetAllPoints()
     local pbg = pui:CreateTexture(nil, "BACKGROUND")
     pbg:SetPoint("TOPLEFT", 6, -26); pbg:SetPoint("BOTTOMRIGHT", -6, 6)
@@ -2443,10 +2783,10 @@ function LG.BuildPicker()
     end
     local who = PLabel("", 18, -34, 15, 520)
     local found = PLabel("", 18, -78, 13, 520); found:SetHeight(34); found:SetJustifyV("TOP")
-    PLabel("|cffffd100이 일정의 로그 점수를 어느 레이드·난이도로 볼까요?|r", 18, -118, 13, 520)
+    PLabel(T("|cffffd100Which raid and difficulty should this event's log scores use?|r"), 18, -118, 13, 520)
 
     local key, filterIdx, texAll, sel = nil, 1, {}, nil
-    local PDIFF = { { name = "전체" }, { name = "신화", d = 1 }, { name = "영웅", d = 2 }, { name = "일반", d = 3 } }
+    local PDIFF = { { name = T("All") }, { name = T("Mythic"), d = 1 }, { name = T("Heroic"), d = 2 }, { name = T("Normal"), d = 3 } }
     local lb = MakeListBox(P, 520, 7, 22)
     lb:SetPoint("TOPLEFT", P, "TOPLEFT", 18, -170)
     local fbtns = {}
@@ -2472,7 +2812,7 @@ function LG.BuildPicker()
         end
         for i, t in ipairs(texAll) do
             local idx = DIFF_BY_ID[t.difficultyId]
-            -- 현재 확장팩 공격대만, 같은 레이드·난이도는 한 번만
+            -- current-expansion raids only, each raid/difficulty once
             local dupKey = LG.RaidBase(t.title) .. "#" .. tostring(idx)
             if not IsLfr2(t) and idx and (not want or idx == want)
                and (t.expansionLevel or 0) >= maxExp and not seen[dupKey] then
@@ -2501,25 +2841,25 @@ function LG.BuildPicker()
     end
     lb.onSelect = function(v) sel = v; Redraw2() end
 
-    Btn2("이 기준으로 저장", 18, -374, 160, function()
+    Btn2(T("Save this basis"), 18, -374, 160, function()
         if not key then P:Hide(); return end
         local t = sel and texAll[sel]
-        if not t then Say("목록에서 레이드와 난이도를 먼저 골라 주세요."); return end
+        if not t then Say(T("Pick a raid and difficulty from the list first.")); return end
         DB.logOv[key] = { label = t.title, diffId = t.difficultyId }
-        Say(string.format("로그 기준을 '%s' 로 정했어요.", t.title or "?"))
+        Say(string.format(T("Log basis set to '%s'."), t.title or "?"))
         P:Hide()
         if f:IsShown() then Refresh() end
         if d:IsShown() then RenderDetail() end
     end)
-    Btn2("자동으로 되돌리기", 186, -374, 160, function()
-        if key then DB.logOv[key] = nil; Say("로그 기준을 자동(일정에 지정된 장소)으로 되돌렸어요.") end
+    Btn2(T("Back to automatic"), 186, -374, 160, function()
+        if key then DB.logOv[key] = nil; Say(T("Log basis is automatic again (the event's location).")) end
         P:Hide()
         if f:IsShown() then Refresh() end
         if d:IsShown() then RenderDetail() end
     end)
-    Btn2("취소", 354, -374, 100, function() P:Hide() end)
+    Btn2(T("Cancel"), 354, -374, 100, function() P:Hide() end)
 
-    -- 상세 창의 '기준 지정' 버튼에서 열림
+    -- opened from the 'Set basis' button in the detail window
     d.logBtn:SetScript("OnClick", function()
         key = d.curKey
         if not key or not DB then return end
@@ -2529,17 +2869,17 @@ function LG.BuildPicker()
         title = (string.gsub(title, "|#%d+$", ""))
         who:SetText("|cffffd100" .. title .. "|r")
         local parts = {}
-        parts[#parts + 1] = "일정에 지정된 장소: " .. ((meta and meta.label and meta.label ~= "" and meta.label) or "|cff999999없음|r")
+        parts[#parts + 1] = T("Event location: ") .. ((meta and meta.label and meta.label ~= "" and meta.label) or T("|cff999999none|r"))
         local tb = DiffIndexByText(title)
-        parts[#parts + 1] = "제목에서 읽은 난이도: " .. (tb and DIFFICULTY[tb].name or "|cff999999없음|r")
-        if ov then parts[#parts + 1] = "|cffffd100지금 수동 지정: " .. (ov.label or "?") .. "|r" end
+        parts[#parts + 1] = T("Difficulty in title: ") .. (tb and DIFFICULTY[tb].name or T("|cff999999none|r"))
+        if ov then parts[#parts + 1] = T("|cffffd100Manual basis now: ") .. (ov.label or "?") .. "|r" end
         found:SetText(table.concat(parts, "\n"))
 
         texAll = {}
-        -- 공격대만 (5인 던전은 로그 점수 기준이 아니므로 뺌)
+        -- raids only (5-player dungeons are not a log score basis)
         local ok, list = pcall(C_Calendar.EventGetTextures, 0)
         if ok and list then texAll = list end
-        -- 지금 기준과 같은 항목을 미리 골라 둠
+        -- preselect the current basis
         sel = nil
         local wantLabel = ov and ov.label or (meta and meta.label)
         if wantLabel then
@@ -2553,11 +2893,11 @@ end
 LG.BuildPicker()
 
 ---------------------------------------------------------------------
--- 공대 프리셋
---  자주 같이 가는 공대원 명단(+ 일정 틀)을 이름 붙여 저장해 두고,
---  새 일정을 만들거나 이미 있는 일정에 인원을 채울 때 한 번에 불러와요.
---  DB.presets = { { name, members = { { n = "이름-서버", c = 직업, r = "T/H/D", bench = true } }, tpl = {...} } }
---  설정: DB.settings.presetTpl(일정 틀도 저장), presetBench(주전/후보 나누기), presetTent(미정도 저장)
+-- Raid presets
+-- Save named rosters of regular raiders (+ an event template)
+-- and load them in one go when creating an event or filling an existing one.
+-- DB.presets = { { name, members = { { n = "Name-Realm", c = class, r = "T/H/D", bench = true } }, tpl = {...} } }
+-- settings: DB.settings.presetTpl (save template), presetBench (split main/bench), presetTent (also save tentative)
 ---------------------------------------------------------------------
 function PR.Opt(k)
     local st = DB and DB.settings or {}
@@ -2575,7 +2915,7 @@ function PR.Find(name)
     for i, p in ipairs(PR.List()) do if p.name == name then return p, i end end
 end
 
--- 내 계정의 캐릭터 이름(서버 빼고) → 프리셋/초대에서 자동으로 뺌
+-- my account's character names (without realm) → left out of presets/invites
 function PR.Mine()
     local mine = {}
     for _, ch in pairs(DB.chars) do if ch.name then mine[ch.name] = true end end
@@ -2597,13 +2937,13 @@ end
 
 function PR.Summary(p)
     local main, bench, roles = PR.Count(p)
-    local s = string.format("%s %d명  (%s %d · %s %d · %s %d)", PR.Opt("bench") and "주전" or "인원", main,
+    local s = string.format(T("%s %d  (%s %d · %s %d · %s %d)"), PR.Opt("bench") and T("Main") or T("Members"), main,
         RoleText("T"), roles.T, RoleText("H"), roles.H, RoleText("D"), roles.D)
-    if PR.Opt("bench") and bench > 0 then s = s .. string.format("  ·  후보 %d명", bench) end
+    if PR.Opt("bench") and bench > 0 then s = s .. string.format(T("  ·  bench %d"), bench) end
     return s
 end
 
--- 초대할 이름 (같은 서버면 이름만). all = 후보까지, skip = 이미 초대된 이름
+-- names to invite (name only on the same realm). all = include bench, skip = already invited
 function PR.InviteNames(p, all, skip)
     local out, mine = {}, PR.Mine()
     for _, m in ipairs(p.members) do
@@ -2616,29 +2956,29 @@ function PR.InviteNames(p, all, skip)
     return out
 end
 
--- 메뉴 항목: 프리셋마다 '주전' / '전원' (후보가 있을 때만 둘로 나눔)
+-- menu items: 'main' / 'all' per preset (split only when there is a bench)
 function PR.MenuItems(onPick)
     local items = {}
     for _, p in ipairs(PR.List()) do
         local main, bench = PR.Count(p)
-        local tag = (p.tpl and PR.Opt("tpl")) and " |cff66ccff틀|r" or ""
+        local tag = (p.tpl and PR.Opt("tpl")) and T(" |cff66ccff[tpl]|r") or ""
         if PR.Opt("bench") and bench > 0 then
-            items[#items + 1] = { text = string.format("%s%s  |cff9a9aa8주전 %d|r", p.name, tag, main), fn = function() onPick(p, false) end }
-            items[#items + 1] = { text = string.format("%s%s  |cff9a9aa8전원 %d|r", p.name, tag, main + bench), fn = function() onPick(p, true) end }
+            items[#items + 1] = { text = string.format(T("%s%s  |cff9a9aa8main %d|r"), p.name, tag, main), fn = function() onPick(p, false) end }
+            items[#items + 1] = { text = string.format(T("%s%s  |cff9a9aa8all %d|r"), p.name, tag, main + bench), fn = function() onPick(p, true) end }
         else
-            items[#items + 1] = { text = string.format("%s%s  |cff9a9aa8%d명|r", p.name, tag, main + bench), fn = function() onPick(p, true) end }
+            items[#items + 1] = { text = string.format(T("%s%s  |cff9a9aa8%d|r"), p.name, tag, main + bench), fn = function() onPick(p, true) end }
         end
     end
     if #items == 0 then
-        items[1] = { text = "|cff9a9aa8저장된 프리셋이 없어요|r", fn = function() PR.OpenManager() end }
+        items[1] = { text = T("|cff9a9aa8No saved presets|r"), fn = function() PR.OpenManager() end }
     end
     return items
 end
 
--- 지금 세부 창의 명단으로 프리셋 만들기 (같은 이름이 있으면 명단을 바꿈)
+-- make a preset from the open event's roster (replaces a preset with the same name)
 function PR.SaveFromDetail(name)
     name = (string.gsub(name or "", "^%s*(.-)%s*$", "%1"))
-    if name == "" then Say("프리셋 이름을 입력해 주세요."); return end
+    if name == "" then Say(T("Enter a preset name.")); return end
     local list = d.curList or {}
     local mine, SC = PR.Mine(), Scores()
     local members, seen = {}, {}
@@ -2652,7 +2992,7 @@ function PR.SaveFromDetail(name)
         end
     end
     if #members == 0 then
-        Say(PR.Opt("tent") and "수락·미정한 사람이 없어서 저장하지 않았어요." or "수락한 사람이 없어서 저장하지 않았어요.")
+        Say(PR.Opt("tent") and T("Nobody accepted or is tentative, so nothing was saved.") or T("Nobody accepted, so nothing was saved."))
         return
     end
     local p = PR.Find(name)
@@ -2663,7 +3003,7 @@ function PR.SaveFromDetail(name)
         p = { name = name }
         table.insert(PR.List(), p)
     end
-    for _, m in ipairs(members) do -- 예전에 정해 둔 역할·후보 표시는 유지
+    for _, m in ipairs(members) do -- keep roles and bench marks set earlier
         local o = old[m.n]
         if o then m.r = o.r or m.r; m.bench = o.bench end
     end
@@ -2679,13 +3019,13 @@ function PR.SaveFromDetail(name)
             hour = tonumber(hh), minute = tonumber(mm),
         }
     end
-    Say(string.format("프리셋 '%s' 를 저장했어요. %s", name, PR.Summary(p)))
+    Say(string.format(T("Saved preset '%s'. %s"), name, PR.Summary(p)))
     if PR.M and PR.M:IsShown() then PR.M.Refresh() end
 end
 
 StaticPopupDialogs["WARBANDCAL_PRESET_NAME"] = {
-    text = "이 일정의 %s 명단을 프리셋으로 저장해요.\n프리셋 이름 (같은 이름이 있으면 명단을 바꿔요):",
-    button1 = "저장", button2 = "취소", hasEditBox = 1, maxLetters = 40,
+    text = T("Save this event's %s roster as a preset.\nPreset name (an existing preset with the same name is replaced):"),
+    button1 = T("Save"), button2 = T("Cancel"), hasEditBox = 1, maxLetters = 40,
     OnAccept = function(self)
         local eb = self.editBox or self.EditBox
         PR.SaveFromDetail(eb and eb:GetText() or "")
@@ -2698,7 +3038,7 @@ StaticPopupDialogs["WARBANDCAL_PRESET_NAME"] = {
     timeout = 0, whileDead = true, hideOnEscape = true,
 }
 
--- 세부 창 버튼 두 개: 이 명단을 프리셋으로 / 프리셋 인원 초대
+-- two detail-window buttons: save roster as preset / invite preset
 function PR.BuildDetailButtons()
     local function DBtn(label, x, w, fn)
         local b = CreateFrame("Button", nil, d, "UIPanelButtonTemplate")
@@ -2709,16 +3049,16 @@ function PR.BuildDetailButtons()
         b:Hide()
         return b
     end
-    d.presetSave = DBtn("이 명단을 프리셋으로", 16, 176, function()
-        local dlg = StaticPopup_Show("WARBANDCAL_PRESET_NAME", PR.Opt("tent") and "수락·미정" or "수락")
+    d.presetSave = DBtn(T("Save roster as preset"), 16, 176, function()
+        local dlg = StaticPopup_Show("WARBANDCAL_PRESET_NAME", PR.Opt("tent") and T("accepted + tentative") or T("Accepted"))
         if dlg then
             local eb = dlg.editBox or dlg.EditBox
             if eb then eb:SetText(d.curTitle or ""); eb:HighlightText() end
         end
     end)
-    d.presetInv = DBtn("프리셋 인원 초대", 198, 182, function()
+    d.presetInv = DBtn(T("Invite preset"), 198, 182, function()
         local items = PR.MenuItems(function(p, all)
-            -- 이미 초대된 사람은 빼고 초대
+            -- invite everyone not invited yet
             local skip = {}
             for _, q in ipairs(d.curList or {}) do
                 if q.full then skip[q.full] = true end
@@ -2727,16 +3067,16 @@ function PR.BuildDetailButtons()
                 if base then skip[base] = true end
             end
             local names = PR.InviteNames(p, all, skip)
-            if #names == 0 then Say("프리셋 인원이 모두 이미 초대돼 있어요."); return end
+            if #names == 0 then Say(T("Everyone in the preset is already invited.")); return end
             d.InviteNames(names)
         end)
-        items[#items + 1] = { text = "|cffffd100프리셋 관리…|r", fn = function() PR.OpenManager() end }
+        items[#items + 1] = { text = T("|cffffd100Manage presets…|r"), fn = function() PR.OpenManager() end }
         ShowMenu(d.presetInv, items, 280)
     end)
 end
 PR.BuildDetailButtons()
 
--- 프리셋 관리 창
+-- preset manager window
 function PR.Build()
     local M = CreateFrame("Frame", "WarbandCalendarPresets", UIParent, "BasicFrameTemplateWithInset")
     PR.M = M
@@ -2744,7 +3084,7 @@ function PR.Build()
     M:SetMovable(true); M:EnableMouse(true); M:RegisterForDrag("LeftButton"); M:SetClampedToScreen(true)
     M:SetScript("OnDragStart", M.StartMoving); M:SetScript("OnDragStop", M.StopMovingOrSizing)
     M:Hide()
-    if M.SetTitle then M:SetTitle("공대 프리셋") elseif M.TitleText then M.TitleText:SetText("공대 프리셋") end
+    if M.SetTitle then M:SetTitle(T("Raid presets")) elseif M.TitleText then M.TitleText:SetText(T("Raid presets")) end
     tinsert(UISpecialFrames, "WarbandCalendarPresets")
     if M.Inset then M.Inset:Hide() end
     local mbgf = CreateFrame("Frame", nil, M)
@@ -2774,49 +3114,49 @@ function PR.Build()
         return eb
     end
 
-    local cur -- 지금 고른 프리셋
-    L("|cffffd100프리셋|r", 18, -36, 15)
+    local cur -- currently selected preset
+    L(T("|cffffd100Presets|r"), 18, -36, 15)
     local plist = MakeListBox(M, 210, 15, 22)
     plist:SetPoint("TOPLEFT", M, "TOPLEFT", 18, -60)
-    B("새 프리셋", 18, -404, 102, function()
-        local n, i = "새 프리셋", 1
-        while PR.Find(n) do i = i + 1; n = "새 프리셋 " .. i end
+    B(T("New preset"), 18, -404, 102, function()
+        local n, i = T("New preset"), 1
+        while PR.Find(n) do i = i + 1; n = T("New preset ") .. i end
         local p = { name = n, members = {}, updated = time() }
         table.insert(PR.List(), p); cur = p; M.Refresh()
     end)
-    B("|cffff6060삭제|r", 126, -404, 102, function()
+    B(T("|cffff6060Delete|r"), 126, -404, 102, function()
         if not cur then return end
         for i, p in ipairs(PR.List()) do if p == cur then table.remove(PR.List(), i); break end end
-        Say("프리셋 '" .. cur.name .. "' 를 지웠어요."); cur = nil; M.Refresh()
+        Say(T("Deleted preset '") .. cur.name .. T("'.")); cur = nil; M.Refresh()
     end)
-    local hint = L("|cff9a9aa8일정 세부 창의 '이 명단을 프리셋으로'|r\n|cff9a9aa8로도 만들 수 있어요.|r", 18, -440, 11)
+    local hint = L(T("|cff9a9aa8You can also use 'Save roster as preset'|r\n|cff9a9aa8in an event's details.|r"), 18, -440, 11)
     hint:SetWidth(220); hint:SetWordWrap(true)
 
     local RX2 = 250
-    L("이름", RX2, -40, 13)
+    L(T("Name"), RX2, -40, 13)
     local nameEB = E(RX2 + 34, -36, 220)
     nameEB:SetScript("OnEnterPressed", function(self)
         local n = (string.gsub(self:GetText() or "", "^%s*(.-)%s*$", "%1"))
         self:ClearFocus()
         if not cur or n == "" or n == cur.name then return end
-        if PR.Find(n) then Say("같은 이름의 프리셋이 이미 있어요."); self:SetText(cur.name); return end
+        if PR.Find(n) then Say(T("A preset with that name already exists.")); self:SetText(cur.name); return end
         cur.name = n; M.Refresh()
     end)
-    L("|cff9a9aa8엔터로 바꿔요|r", RX2 + 268, -41, 11)
+    L(T("|cff9a9aa8Press Enter to rename|r"), RX2 + 268, -41, 11)
     local sum = L("", RX2, -72, 13, 390)
     local tplFS = L("", RX2, -96, 12, 296)
-    local tplClear = B("틀 지우기", RX2 + 300, -91, 90, function()
+    local tplClear = B(T("Clear template"), RX2 + 300, -91, 90, function()
         if cur then cur.tpl = nil; M.Refresh() end
     end)
 
-    L("|cffffd100공대원|r  |cff9a9aa8(누르면 역할·주전/후보·빼기)|r", RX2, -124, 13)
+    L(T("|cffffd100Members|r  |cff9a9aa8(click: role · main/bench · remove)|r"), RX2, -124, 13)
     local mlist = MakeListBox(M, 390, 12, 22)
     mlist:SetPoint("TOPLEFT", M, "TOPLEFT", RX2, -146)
 
-    L("이름 추가 (쉼표로 여러 명, 다른 서버는 이름-서버)", RX2, -428, 12)
+    L(T("Add names (comma-separated, Name-Realm for other realms)"), RX2, -428, 12)
     local addEB = E(RX2, -448, 300)
     local function AddNames()
-        if not cur then Say("먼저 왼쪽에서 프리셋을 고르거나 새로 만드세요."); return end
+        if not cur then Say(T("Pick a preset on the left or create a new one first.")); return end
         local have, n = {}, 0
         for _, m in ipairs(cur.members) do have[m.n] = true end
         for nm in string.gmatch(addEB:GetText() or "", "[^,;%s]+") do
@@ -2824,12 +3164,12 @@ function PR.Build()
             if not have[full] then have[full] = true; cur.members[#cur.members + 1] = { n = full }; n = n + 1 end
         end
         addEB:SetText(""); addEB:ClearFocus()
-        if n > 0 then Say(n .. "명을 추가했어요.") end
+        if n > 0 then Say(n .. T(" added.")) end
         M.Refresh()
     end
     addEB:SetScript("OnEnterPressed", AddNames)
-    B("추가", RX2 + 312, -447, 78, AddNames)
-    B("닫기", 548, -496, 92, function() M:Hide() end)
+    B(T("Add"), RX2 + 312, -447, 78, AddNames)
+    B(T("Close"), 548, -496, 92, function() M:Hide() end)
 
     local ROLE_ORDER = { T = 1, H = 2, D = 3 }
     local function Sorted(p)
@@ -2849,15 +3189,15 @@ function PR.Build()
     local function MemberMenu(m)
         local items = {}
         for _, code in ipairs({ "T", "H", "D" }) do
-            items[#items + 1] = { text = ((m.r == code) and "|cffffd100● |r" or "") .. RoleText(code) .. " 으로",
+            items[#items + 1] = { text = ((m.r == code) and "|cffffd100● |r" or "") .. RoleText(code) .. T(" role"),
                                   fn = function() m.r = code; M.Refresh() end }
         end
-        items[#items + 1] = { text = "역할 없음", fn = function() m.r = nil; M.Refresh() end }
+        items[#items + 1] = { text = T("No role"), fn = function() m.r = nil; M.Refresh() end }
         if PR.Opt("bench") then
-            items[#items + 1] = { text = m.bench and "주전으로 올리기" or "후보로 내리기",
+            items[#items + 1] = { text = m.bench and T("Move to main") or T("Move to bench"),
                                   fn = function() m.bench = (not m.bench) or nil; M.Refresh() end }
         end
-        items[#items + 1] = { text = "|cffff6060명단에서 빼기|r", fn = function()
+        items[#items + 1] = { text = T("|cffff6060Remove from roster|r"), fn = function()
             for i, x in ipairs(cur.members) do if x == m then table.remove(cur.members, i); break end end
             M.Refresh()
         end }
@@ -2870,13 +3210,13 @@ function PR.Build()
     function M.Refresh()
         local items, sel = {}, nil
         for i, p in ipairs(PR.List()) do
-            items[#items + 1] = { text = p.name .. "  |cff9a9aa8" .. #p.members .. "명|r", value = i }
+            items[#items + 1] = { text = p.name .. "  |cff9a9aa8" .. #p.members .. T("|r"), value = i }
             if p == cur then sel = i end
         end
         if not sel and #items > 0 then cur = PR.List()[1]; sel = 1 end
         plist:SetItems(items, sel)
         if not cur then
-            nameEB:SetText(""); sum:SetText("|cff9a9aa8왼쪽 아래 '새 프리셋'으로 만들어 보세요.|r")
+            nameEB:SetText(""); sum:SetText(T("|cff9a9aa8Create one with 'New preset' at the bottom left.|r"))
             tplFS:SetText(""); tplClear:Hide(); mlist:SetItems({}, nil)
             return
         end
@@ -2885,20 +3225,20 @@ function PR.Build()
         local t = cur.tpl
         if PR.Opt("tpl") and t then
             local idx = (t.diffId and DIFF_BY_ID[t.diffId]) or DiffIndexByText(t.label)
-            tplFS:SetText(string.format("일정 틀: %s%s%s",
+            tplFS:SetText(string.format(T("Template: %s%s%s"),
                 (t.title and t.title ~= "") and ("'" .. t.title .. "'  ") or "",
                 t.label and (LG.RaidBase(t.label) .. (idx and (" " .. DIFFICULTY[idx].name) or "") .. "  ") or "",
                 t.hour and string.format("%02d:%02d", t.hour, t.minute or 0) or ""))
             tplClear:Show()
         else
-            tplFS:SetText(PR.Opt("tpl") and "|cff9a9aa8일정 틀 없음 (세부 창에서 저장하면 같이 들어가요)|r" or "")
+            tplFS:SetText(PR.Opt("tpl") and T("|cff9a9aa8No template (saving from an event's details includes one)|r") or "")
             tplClear:Hide()
         end
         local mi = {}
         for _, e in ipairs(Sorted(cur)) do
             local m = e.m
             local role = m.r and ("|cff" .. ROLE_HEX[m.r] .. "[" .. ROLE_NAMES[m.r] .. "]|r ") or "|cff666670[ - ]|r "
-            local bench = (m.bench and PR.Opt("bench")) and "  |cff9a9aa8(후보)|r" or ""
+            local bench = (m.bench and PR.Opt("bench")) and T("  |cff9a9aa8(bench)|r") or ""
             mi[#mi + 1] = { text = role .. ColoredName(ShortName(m.n), m.c) .. bench, value = e.i }
         end
         mlist:SetItems(mi, nil)
@@ -2915,13 +3255,13 @@ function PR.OpenManager() PR.M:Show() end
 
 
 ---------------------------------------------------------------------
--- 알림 / 리마인더
---  · 응답(수락/미정/거절)하지 않은 일정: 로그인 요약, 새 초대, 시작 24시간/3시간 전
---  · 내가 수락/미정한 일정: 시작 60분/10분 전 (/wcal alert lead 60 10 으로 변경)
---  · 미니맵 버튼에 미응답 일정 수 표시
+-- Alerts / reminders
+-- · unanswered events: login summary, new invites, 24h/3h before start
+-- · events I accepted / am tentative for: 60/10 minutes before start (change with /wcal alert lead 60 10)
+-- · unanswered count on the minimap button
 ---------------------------------------------------------------------
-local DEFAULT_LEAD = { 10, 60 }   -- 분 (오름차순)
-local NAG_MIN = { 180, 1440 }     -- 미응답 일정: 시작 3시간 전, 24시간 전
+local DEFAULT_LEAD = { 10, 60 }   -- minutes (ascending)
+local NAG_MIN = { 180, 1440 }     -- unanswered events: 3h and 24h before start
 local WINDOW_DAYS = 14
 
 local function Lead()
@@ -2934,7 +3274,7 @@ local function Nag()
     return (l and #l > 0) and l or NAG_MIN
 end
 
--- 달력의 시각은 '서버 시각'이라 내 컴퓨터 시각과의 차이를 보정 (15분 단위로 반올림)
+-- calendar times are server time, so correct for the local clock offset (rounded to 15 minutes)
 local function RealmOffset()
     local c = C_DateAndTime.GetCurrentCalendarTime()
     local asLocal = time({ year = c.year, month = c.month, day = c.monthDay, hour = c.hour, min = c.minute, sec = 0 })
@@ -2942,7 +3282,7 @@ local function RealmOffset()
     return math.floor(off / 900 + 0.5) * 900
 end
 
--- 저장된 모든 캐릭터의 앞으로의 일정을 (시간+제목) 기준으로 합침
+-- merge every saved character's upcoming events by (time + title)
 local function UpcomingEvents(days)
     local now = time()
     local from = date("%Y-%m-%d", now - 86400)
@@ -2969,7 +3309,7 @@ local function UpcomingEvents(days)
     Annotate(list, function(ev) return ev.dateKey .. ev.hour * 60 + ev.minute end)
     return list
 end
--- 오른쪽 패널의 '다가오는 일정' 탭에서도 같은 목록을 씁니다
+-- the right panel's 'Upcoming' tab uses the same list
 f.Upcoming = UpcomingEvents
 
 local function EvLabel(ev)
@@ -2980,8 +3320,8 @@ end
 
 local function Human(sec)
     local m = math.floor(sec / 60 + 0.5)
-    if m >= 60 then return string.format("%d시간 %d분", math.floor(m / 60), m % 60) end
-    return string.format("%d분", math.max(m, 0))
+    if m >= 60 then return string.format(T("%dh %dm"), math.floor(m / 60), m % 60) end
+    return string.format(T("%dm"), math.max(m, 0))
 end
 
 local function WhoLine(ev, want)
@@ -2992,40 +3332,40 @@ local function WhoLine(ev, want)
     return table.concat(parts, ", ")
 end
 
--- 화면 알림창 (왼쪽 클릭: 해당 날짜 열기, 오른쪽 클릭: 닫기)
+-- on-screen alert (left-click: open that day, right-click: close)
 local alertQueue, alertToken = {}, 0
 local ALERT_GRAY = { 0.62, 0.62, 0.68 }
--- 응답 상태 알약: { 글자, r, g, b }
+-- response status pill: { text, r, g, b }
 local PILL = {
-    pending = { "응답 필요", 1.00, 0.30, 0.30 },
-    accept = { "참가 예정", 0.30, 1.00, 0.30 },
-    tentative = { "미정", 1.00, 0.65, 0.15 },
+    pending = { T("Needs reply"), 1.00, 0.30, 0.30 },
+    accept = { T("Attending"), 0.30, 1.00, 0.30 },
+    tentative = { T("Tentative"), 1.00, 0.65, 0.15 },
 }
 
 local function Mix(a, b, t) return a + (b - a) * t end
 
--- 알림 모양 (설정 창에서 미리보기를 보며 고를 수 있음)
+-- alert styles (pick one with a live preview in settings)
 local ALERT_STYLES = {
-    modern  = { name = "모던",   w = 560, h = 82, edge = 0, topLine = 3, bar = 0, icon = 36, iconPad = 4,
+    modern  = { name = T("Modern"),   w = 560, h = 82, edge = 0, topLine = 3, bar = 0, icon = 36, iconPad = 4,
                 titleSize = 16, textSize = 13, flags = "", timer = 2, bgMix = 0.10, glow = 0,    halo = 0 },
-    classic = { name = "클래식", w = 580, h = 86, edge = 2, topLine = 0, bar = 7, icon = 46, iconPad = 3,
+    classic = { name = T("Classic"), w = 580, h = 86, edge = 2, topLine = 0, bar = 7, icon = 46, iconPad = 3,
                 titleSize = 17, textSize = 14, flags = "OUTLINE", timer = 3, bgMix = 0.14, glow = 0.14, halo = 0 },
-    minimal = { name = "미니멀", w = 440, h = 52, edge = 0, topLine = 0, bar = 5, icon = 0,  iconPad = 0,
+    minimal = { name = T("Minimal"), w = 440, h = 52, edge = 0, topLine = 0, bar = 5, icon = 0,  iconPad = 0,
                 titleSize = 14, textSize = 12, flags = "OUTLINE", timer = 2, bgMix = 0.10, glow = 0,    halo = 0, oneLine = true },
-    neon    = { name = "네온",   w = 580, h = 86, edge = 2, topLine = 0, bar = 0, icon = 46, iconPad = 3,
+    neon    = { name = T("Neon"),   w = 580, h = 86, edge = 2, topLine = 0, bar = 0, icon = 46, iconPad = 3,
                 titleSize = 17, textSize = 14, flags = "OUTLINE", timer = 3, bgMix = 0.22, glow = 0.28, halo = 0.30 },
 }
 local ALERT_ORDER = { "modern", "classic", "minimal", "neon" }
 
--- 알림창 한 개를 만드는 공장 (실제 알림창과 설정 창의 미리보기가 같은 코드를 씀)
+-- factory for one alert frame (real alerts and the settings preview share this code)
 local function MakeAlert(parent, name, clickable)
     local fr = CreateFrame(clickable and "Button" or "Frame", name, parent)
     fr:SetSize(560, 82)
     if clickable then fr:RegisterForClicks("LeftButtonUp", "RightButtonUp") end
 
-    fr.halo = fr:CreateTexture(nil, "BACKGROUND", nil, -3)       -- 바깥 은은한 빛
+    fr.halo = fr:CreateTexture(nil, "BACKGROUND", nil, -3)       -- soft outer glow
     fr.halo:SetPoint("TOPLEFT", -5, 5); fr.halo:SetPoint("BOTTOMRIGHT", 5, -5)
-    fr.edge = {}                                                 -- 테두리 4변
+    fr.edge = {}                                                 -- 4 border edges
     for i = 1, 4 do fr.edge[i] = fr:CreateTexture(nil, "BACKGROUND", nil, -2) end
     fr.edge[1]:SetPoint("TOPLEFT", -1, 1);     fr.edge[1]:SetPoint("TOPRIGHT", 1, 1)
     fr.edge[2]:SetPoint("BOTTOMLEFT", -1, -1); fr.edge[2]:SetPoint("BOTTOMRIGHT", 1, -1)
@@ -3033,11 +3373,11 @@ local function MakeAlert(parent, name, clickable)
     fr.edge[4]:SetPoint("TOPRIGHT", 1, 1);     fr.edge[4]:SetPoint("BOTTOMRIGHT", 1, -1)
     fr.bg = fr:CreateTexture(nil, "BACKGROUND")
     fr.bg:SetAllPoints(); fr.bg:SetColorTexture(0.07, 0.07, 0.10, 0.97)
-    fr.glow = fr:CreateTexture(nil, "BORDER")                    -- 위쪽의 은은한 빛
+    fr.glow = fr:CreateTexture(nil, "BORDER")                    -- soft glow at the top
     fr.glow:SetPoint("TOPLEFT"); fr.glow:SetPoint("TOPRIGHT"); fr.glow:SetHeight(28)
-    fr.topLine = fr:CreateTexture(nil, "ARTWORK")                -- 위쪽 강조선
+    fr.topLine = fr:CreateTexture(nil, "ARTWORK")                -- accent line at the top
     fr.topLine:SetPoint("TOPLEFT"); fr.topLine:SetPoint("TOPRIGHT")
-    fr.bar = fr:CreateTexture(nil, "ARTWORK")                    -- 왼쪽 띠
+    fr.bar = fr:CreateTexture(nil, "ARTWORK")                    -- left stripe
     fr.bar:SetPoint("TOPLEFT"); fr.bar:SetPoint("BOTTOMLEFT")
     fr.iconEdge = fr:CreateTexture(nil, "ARTWORK")
     fr.cal = MakeCalIcon(fr, 36)
@@ -3046,10 +3386,10 @@ local function MakeAlert(parent, name, clickable)
     fr.title = FS(fr, 16, "LEFT"); fr.title:SetWordWrap(false)
     fr.text = FS(fr, 13, "LEFT")
     fr.text:SetJustifyV("TOP")
-    fr.timer = fr:CreateTexture(nil, "OVERLAY")                  -- 남은 시간 막대
+    fr.timer = fr:CreateTexture(nil, "OVERLAY")                  -- time-left bar
     fr.timer:SetPoint("BOTTOMLEFT", 0, 0)
 
-    -- 모양(크기/배치/글자) 적용
+    -- apply the style (size / layout / text)
     function fr:Layout(key)
         local st = ALERT_STYLES[key] or ALERT_STYLES.modern
         self.st = st
@@ -3097,7 +3437,7 @@ local function MakeAlert(parent, name, clickable)
         self.timer:SetWidth(st.w)
     end
 
-    -- 색과 내용 채우기 (a = { kind, color, title, text })
+    -- fill color and content (a = { kind, color, title, text })
     function fr:Fill(a)
         local st = self.st or ALERT_STYLES.modern
         local c = a.color
@@ -3150,7 +3490,7 @@ local function ShowNextAlert()
     alert.t0, alert.dur = GetTime(), secs
     alert:SetAlpha(0)
     alert:Show()
-    -- 부드럽게 나타나고(0.25초) 사라지며(0.4초), 아래 막대가 남은 시간을 보여줌
+    -- fades in (0.25s) and out (0.4s); the bottom bar shows the time left
     alert:SetScript("OnUpdate", function(self)
         local t = GetTime() - self.t0
         local alpha = math.min(1, t / 0.25)
@@ -3168,11 +3508,11 @@ alert:SetScript("OnClick", function(self, btn)
 end)
 
 local SOUNDS = {
-    { key = "READY_CHECK", name = "준비 확인", id = 8960 },
-    { key = "RAID_WARNING", name = "레이드 경고", id = 8959 },
-    { key = "ALARM_CLOCK_WARNING_3", name = "알람", id = 12867 },
-    { key = "TELL_MESSAGE", name = "귓속말", id = 3081 },
-    { key = "OFF", name = "끔" },
+    { key = "READY_CHECK", name = T("Ready check"), id = 8960 },
+    { key = "RAID_WARNING", name = T("Raid warning"), id = 8959 },
+    { key = "ALARM_CLOCK_WARNING_3", name = T("Alarm"), id = 12867 },
+    { key = "TELL_MESSAGE", name = T("Whisper"), id = 3081 },
+    { key = "OFF", name = T("Off") },
 }
 local function SoundKey()
     local k = DB.settings.soundKey
@@ -3190,7 +3530,7 @@ local function PlayKey(key)
 end
 local function Ping() PlayKey(SoundKey()) end
 
--- 알림 색: 신화 = 주황, 영웅 = 보라, 일반 = 파랑. 미정 응답이거나 난이도를 알 수 없으면 회색
+-- alert color: mythic = orange, heroic = purple, normal = blue. gray when tentative or the difficulty is unknown
 local function AlertColor(kind, ev, diffOverride)
     local idx = diffOverride
     if idx == nil and ev and DB then idx = LG.Diff(ev.key, DB.info[ev.key], ev.title) end
@@ -3213,7 +3553,7 @@ local function Notify(kind, title, text, ev, diffOverride)
     Ping()
 end
 
--- 미니맵 버튼의 미응답 개수
+-- unanswered count on the minimap button
 mm.count = FS(mm, 13, "CENTER")
 mm.count:SetPoint("TOPRIGHT", mm, "TOPRIGHT", 5, 3)
 mm.count:SetTextColor(1, 0.25, 0.25)
@@ -3221,15 +3561,15 @@ local function UpdateBadge(n)
     mm.count:SetText((n and n > 0 and not DB.settings.alertsOff) and tostring(n) or "")
 end
 
--- 헤더의 알림 켜기/끄기 버튼
+-- alerts on/off button in the header
 local alertBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
 alertBtn:SetSize(84, 28)
 alertBtn:SetPoint("TOPLEFT", f, "TOPLEFT", GRID_X + 72, -38)
 local function UpdateAlertButton()
-    alertBtn:SetText(DB and DB.settings.alertsOff and "알림: 끔" or "알림: 켬")
+    alertBtn:SetText(DB and DB.settings.alertsOff and T("Alerts: Off") or T("Alerts: On"))
 end
 
--- 같은 알림을 한 번만: ascending 임계값(분) 중 지금 해당하는 가장 작은 값을 찾아 반환
+-- fire each alert once: return the smallest ascending threshold (minutes) that applies now
 local function Due(ev, prefix, list, untilSec)
     local hit
     for _, m in ipairs(list) do
@@ -3250,7 +3590,7 @@ function CheckReminders()
     if not DB then return end
     local events = UpcomingEvents(WINDOW_DAYS)
     local now, off = GetServerTime(), RealmOffset()
-    local quiet = not summaryDone          -- 접속 직후 첫 확인은 개별 알림 대신 요약 한 번
+    local quiet = not summaryDone          -- the first check after login shows one summary instead of single alerts
     local pending, today, attend = {}, {}, {}
     local first = not DB.settings.seenInit
 
@@ -3266,14 +3606,14 @@ function CheckReminders()
                 if not DB.seen[ev.key] then
                     DB.seen[ev.key] = now
                     if not first and not quiet then
-                        Notify("pending", "새 일정 초대", EvLabel(ev) .. " · 아직 응답하지 않았어요\n초대받은 캐릭터: " .. WhoLine(ev, "pending"), ev)
+                        Notify("pending", T("New invite"), EvLabel(ev) .. T(" · not answered yet\nInvited: ") .. WhoLine(ev, "pending"), ev)
                     end
                 end
                 local hit = Due(ev, "U", Nag(), untilSec)
                 if hit and not quiet then
-                    Notify("pending", "응답하지 않은 일정", EvLabel(ev) .. " · " .. Human(untilSec) .. " 후 시작\n초대받은 캐릭터: " .. WhoLine(ev, "pending"), ev)
+                    Notify("pending", T("Unanswered event"), EvLabel(ev) .. " · " .. Human(untilSec) .. T(" until start\nInvited: ") .. WhoLine(ev, "pending"), ev)
                 end
-                -- 반복 알림: 설정한 분마다 다시 알림 (0이면 사용 안 함)
+                -- repeat alert every N minutes (0 = off)
                 local rep = DB.settings.repeatMin or 0
                 if rep > 0 and not quiet then
                     local rk = ev.key .. "#R"
@@ -3282,49 +3622,49 @@ function CheckReminders()
                         DB.settings.fired[rk] = time()
                     elseif time() - last >= rep * 60 and not hit then
                         DB.settings.fired[rk] = time()
-                        Notify("pending", "응답하지 않은 일정", EvLabel(ev) .. " · " .. Human(untilSec) .. " 후 시작\n초대받은 캐릭터: " .. WhoLine(ev, "pending"), ev)
+                        Notify("pending", T("Unanswered event"), EvLabel(ev) .. " · " .. Human(untilSec) .. T(" until start\nInvited: ") .. WhoLine(ev, "pending"), ev)
                     end
                 end
             elseif kind == "accept" or kind == "tentative" then
                 local hit = Due(ev, "L", Lead(), untilSec)
                 if hit then
                     local who = WhoLine(ev, kind)
-                    Notify(kind, "일정 시작 임박 (" .. Human(untilSec) .. " 후)",
-                        EvLabel(ev) .. (who ~= "" and ("\n참가: " .. who) or ""), ev)
+                    Notify(kind, T("Starting soon (in ") .. Human(untilSec) .. T(")"),
+                        EvLabel(ev) .. (who ~= "" and (T("\nAttending: ") .. who) or ""), ev)
                 end
             end
         end
     end
-    -- 응답한(수락/미정) 일정끼리 시간이 겹치면 한 번 경고
+    -- warn once when events I accepted / am tentative for overlap
     for i = 1, #attend do
         for j = i + 1, #attend do
             local a, b = attend[i], attend[j]
             local tag = a.key .. "#O#" .. b.key
             if a.ts == b.ts and not DB.settings.alertsOff and not DB.settings.fired[tag] then
                 DB.settings.fired[tag] = time()
-                Notify("tentative", "응답한 일정이 겹쳐요", EvLabel(a) .. "\n" .. EvLabel(b), a)
+                Notify("tentative", T("Your events overlap"), EvLabel(a) .. "\n" .. EvLabel(b), a)
             end
         end
     end
     DB.settings.seenInit = true
 
-    -- 접속 직후 요약
+    -- summary right after login
     if quiet and not DB.settings.alertsOff then
         summaryDone = true
         if #pending > 0 then
             local lines = {}
             for i = 1, math.min(#pending, 3) do lines[#lines + 1] = EvLabel(pending[i]) end
-            Notify("pending", "응답하지 않은 일정 " .. #pending .. "개",
-                table.concat(lines, "\n") .. (#pending > 3 and ("\n외 " .. (#pending - 3) .. "개") or ""), pending[1], 0)
+            Notify("pending", T("Unanswered: ") .. #pending .. T(" event(s)"),
+                table.concat(lines, "\n") .. (#pending > 3 and (T("\n…and ") .. (#pending - 3) .. T(" event(s)")) or ""), pending[1], 0)
         end
         for _, ev in ipairs(today) do
-            Say("앞으로 24시간 안의 참가 일정: " .. EvLabel(ev) .. " (" .. WhoLine(ev, MyKind(ev)) .. ")")
+            Say(T("Attending in the next 24 hours: ") .. EvLabel(ev) .. " (" .. WhoLine(ev, MyKind(ev)) .. ")")
         end
     end
 
     UpdateBadge(#pending)
 
-    -- 오래된 알림 기록 정리
+    -- clean up old alert records
     local cutoff = time() - 3 * 86400
     for k, t in pairs(DB.settings.fired) do if t < cutoff then DB.settings.fired[k] = nil end end
     for k, t in pairs(DB.seen) do if t < cutoff then DB.seen[k] = nil end end
@@ -3338,16 +3678,16 @@ alertBtn:SetScript("OnClick", function()
 end)
 
 ---------------------------------------------------------------------
--- 설정 창: 알림 주기/소리, UI 크기, 글꼴, 배경색
+-- Settings window: alert timing/sound, UI scale, font, background color
 ---------------------------------------------------------------------
--- 설정 창은 별도 함수 안에서 만들고(함수마다 지역 변수 200개 제한이 따로 있음),
--- 바깥(이벤트/슬래시)에서 쓰는 것만 이름을 내보냄
+-- The settings window is built in its own function (each function has its own 200-local limit)
+-- and only exports what the events/slash commands use
 local S, ApplyAll, ApplyScale
 local function BuildSettings()
-local BG_DARKEN = 0.26 -- 견본 색을 이만큼 어둡게 해서 창 배경으로 씀 (글자가 잘 보이도록)
+local BG_DARKEN = 0.26 -- swatch colors are darkened this much for the window background (keeps text readable)
 local BG_PRESETS = {
-    { "남색", 0.25, 0.28, 0.58 }, { "검정", 0.00, 0.00, 0.00 }, { "회색", 0.55, 0.55, 0.58 }, { "갈색", 0.55, 0.34, 0.17 },
-    { "녹색", 0.20, 0.60, 0.30 }, { "보라", 0.50, 0.28, 0.72 }, { "빨강", 0.70, 0.20, 0.22 }, { "청록", 0.15, 0.55, 0.60 },
+    { T("Navy"), 0.25, 0.28, 0.58 }, { T("Black"), 0.00, 0.00, 0.00 }, { T("Gray"), 0.55, 0.55, 0.58 }, { T("Brown"), 0.55, 0.34, 0.17 },
+    { T("Green"), 0.20, 0.60, 0.30 }, { T("Purple"), 0.50, 0.28, 0.72 }, { T("Red"), 0.70, 0.20, 0.22 }, { T("Teal"), 0.15, 0.55, 0.60 },
 }
 local DEFAULT_BG = { BG_PRESETS[1][2] * BG_DARKEN, BG_PRESETS[1][3] * BG_DARKEN, BG_PRESETS[1][4] * BG_DARKEN, 0.97 }
 local function Cl(x) return math.max(0, math.min(1, x)) end
@@ -3361,17 +3701,17 @@ local function BgMut()
     return b
 end
 
--- 글꼴 후보: 게임이 쓰는 글꼴들 (클라이언트 언어에 맞는 경로가 자동으로 들어감)
+-- font choices: the game's own fonts (paths match the client language automatically)
 local FONT_CHOICES = {}
 local function AddFont(name, path)
     if not path or path == "" then return end
     for _, c in ipairs(FONT_CHOICES) do if c.path == path then return end end
     FONT_CHOICES[#FONT_CHOICES + 1] = { name = name, path = path }
 end
-AddFont("게임 기본", STANDARD_TEXT_FONT)
-AddFont("굵은 글꼴", UNIT_NAME_FONT)
-AddFont("데미지 글꼴", DAMAGE_TEXT_FONT)
-AddFont("이름표 글꼴", NAMEPLATE_FONT)
+AddFont(T("Game default"), STANDARD_TEXT_FONT)
+AddFont(T("Bold"), UNIT_NAME_FONT)
+AddFont(T("Damage numbers"), DAMAGE_TEXT_FONT)
+AddFont(T("Nameplates"), NAMEPLATE_FONT)
 
 S = CreateFrame("Frame", "WarbandCalendarSettings", UIParent, "BasicFrameTemplateWithInset")
 S:SetSize(840, 880)
@@ -3382,7 +3722,7 @@ S:RegisterForDrag("LeftButton")
 S:SetScript("OnDragStart", S.StartMoving)
 S:SetScript("OnDragStop", S.StopMovingOrSizing)
 S:Hide()
-if S.SetTitle then S:SetTitle("Warband Calendar 설정") elseif S.TitleText then S.TitleText:SetText("Warband Calendar 설정") end
+if S.SetTitle then S:SetTitle(T("Warband Calendar settings")) elseif S.TitleText then S.TitleText:SetText(T("Warband Calendar settings")) end
 tinsert(UISpecialFrames, "WarbandCalendarSettings")
 
 local sBgFrame = CreateFrame("Frame", nil, S)
@@ -3391,15 +3731,15 @@ sBgFrame:SetPoint("BOTTOMRIGHT", S, "BOTTOMRIGHT", -6, 6)
 local sBg = sBgFrame:CreateTexture(nil, "BACKGROUND")
 sBg:SetAllPoints()
 sBg:SetColorTexture(DEFAULT_BG[1], DEFAULT_BG[2], DEFAULT_BG[3], DEFAULT_BG[4])
--- 글자는 배경 프레임 위에 그려지도록 별도 프레임에
+-- text in a separate frame so it draws above the background
 local sui = CreateFrame("Frame", nil, S)
 sui:SetAllPoints()
 if S.Inset then S.Inset:Hide() end
 S.sliders, S.edits = {}, {}
 
-local fontTester = S:CreateFontString(nil, "OVERLAY") -- 글꼴 경로가 유효한지 확인용
+local fontTester = S:CreateFontString(nil, "OVERLAY") -- used to check that a font path works
 
--- 테마 / 글꼴 / 배율 적용
+-- apply theme / font / scale
 local function ApplyTheme()
     local c = BgColor()
     local r, g, b, a = c[1], c[2], c[3], c[4] or 0.97
@@ -3418,13 +3758,13 @@ local function ApplyFonts()
     for _, r in ipairs(FONT_REG) do pcall(r.fs.SetFont, r.fs, FONT, r.size + FSIZE, r.flags) end
 end
 
--- 글꼴 파일 경로가 실제로 쓸 수 있는지 확인 (잘못된 값이면 SetFont가 오류를 내므로 pcall로 감쌈)
+-- check that a font path is usable (SetFont errors on bad values, hence pcall)
 local function FontWorks(path)
     local ok, res = pcall(fontTester.SetFont, fontTester, path, 12, "")
     return ok and res ~= false
 end
 
--- 입력값 해석: 'GameFontWhite' 같은 게임 글꼴 이름이면 그 글꼴이 쓰는 파일 경로로 바꿔 줌
+-- parse input: a game font name such as 'GameFontWhite' becomes that font's file path
 local function ResolveFontPath(text)
     text = string.gsub(text or "", "^%s*(.-)%s*$", "%1")
     if text == "" then return nil end
@@ -3441,7 +3781,7 @@ function ApplyScale() f:SetScale(DB.settings.scale or 1) end
 local function SetFontPath(input)
     local path = ResolveFontPath(input)
     if path and not FontWorks(path) then
-        Say("글꼴을 불러올 수 없어요: " .. tostring(input) .. "  (글꼴 파일 경로 예: Fonts\\2002B.TTF, 또는 게임 글꼴 이름 예: GameFontNormal)")
+        Say(T("Can't load the font: ") .. tostring(input) .. T("  (font file path e.g. Fonts\\2002B.TTF, or a game font name e.g. GameFontNormal)"))
         return false
     end
     DB.settings.font = path
@@ -3451,9 +3791,9 @@ local function SetFontPath(input)
 end
 
 function ApplyAll()
-    -- 저장된 글꼴이 더 이상 쓸 수 없으면(파일 삭제 등) 기본 글꼴로 되돌림
+    -- fall back to the default font when the saved one no longer works (file removed etc.)
     if DB.settings.font and not FontWorks(DB.settings.font) then
-        Say("저장된 글꼴을 불러올 수 없어 기본 글꼴로 되돌렸어요: " .. tostring(DB.settings.font))
+        Say(T("The saved font couldn't be loaded, so the default font is back: ") .. tostring(DB.settings.font))
         DB.settings.font = nil
     end
     FONT = DB.settings.font or STANDARD_TEXT_FONT
@@ -3461,7 +3801,7 @@ function ApplyAll()
     ApplyScale(); ApplyFonts(); ApplyTheme()
 end
 
--- 위젯 도우미
+-- widget helpers
 local function SLabel(text, x, y, size)
     local fs = FS(sui, size or 13, "LEFT")
     fs:SetPoint("TOPLEFT", S, "TOPLEFT", x, y)
@@ -3489,7 +3829,7 @@ local function SEdit(x, y, w, get, set)
     return eb
 end
 
--- 템플릿 없이 만든 슬라이더
+-- slider built without a template
 local function SSlider(x, y, w, label, minV, maxV, step, fmt, get, set)
     local lab = SLabel(label, x, y, 13)
     local val = FS(sui, 13, "RIGHT")
@@ -3508,7 +3848,7 @@ local function SSlider(x, y, w, label, minV, maxV, step, fmt, get, set)
     sl:SetValueStep(step)
     sl:SetObeyStepOnDrag(true)
     sl.silent = false
-    local isInt = string.find(fmt, "%%d") ~= nil -- %d 서식은 정수만 받으므로 반올림
+    local isInt = string.find(fmt, "%%d") ~= nil -- %d only takes integers, so round
     local function Show(v)
         if isInt then v = math.floor(v + 0.5) end
         val:SetText(string.format(fmt, v))
@@ -3546,71 +3886,71 @@ local function FormatList(list)
     return table.concat(parts, ", ")
 end
 
--- ===== 왼쪽: 알림 =====
-SLabel("|cffffd100알림|r", 24, -40, 16)
+-- ===== left: alerts =====
+SLabel(T("|cffffd100Alerts|r"), 24, -40, 16)
 S.alertBtn = SButton("", 24, -66, 150, function()
     DB.settings.alertsOff = not DB.settings.alertsOff
     UpdateAlertButton(); S.Refresh(); pcall(CheckReminders)
 end)
 
-SLabel("참가 일정 알림 (시작 N분 전, 쉼표로 구분)", 24, -108)
+SLabel(T("Alerts for events you attend (N minutes before, comma-separated)"), 24, -108)
 S.leadEdit = SEdit(24, -130, 220, function() return FormatList(Lead()) end, function(t)
     local l = ParseList(t)
-    if l then DB.settings.lead = l else Say("숫자를 입력해 주세요. 예: 60, 10") end
+    if l then DB.settings.lead = l else Say(T("Enter numbers, e.g. 60, 10")) end
     S.Refresh()
 end)
 
-SLabel("응답하지 않은 일정 알림 (시작 N분 전)", 24, -172)
+SLabel(T("Alerts for unanswered events (N minutes before)"), 24, -172)
 S.nagEdit = SEdit(24, -194, 220, function() return FormatList(Nag()) end, function(t)
     local l = ParseList(t)
-    if l then DB.settings.nag = l else Say("숫자를 입력해 주세요. 예: 1440, 180") end
+    if l then DB.settings.nag = l else Say(T("Enter numbers, e.g. 1440, 180")) end
     S.Refresh()
 end)
 
-SLabel("응답하지 않은 일정 반복 알림 (N분마다, 0이면 사용 안 함)", 24, -236)
+SLabel(T("Repeat unanswered-event alerts (every N minutes, 0 = off)"), 24, -236)
 S.repeatEdit = SEdit(24, -258, 100, function() return tostring(DB.settings.repeatMin or 0) end, function(t)
     local v = tonumber(t)
-    if v and v >= 0 then DB.settings.repeatMin = math.floor(v) else Say("0 이상의 숫자를 입력해 주세요.") end
+    if v and v >= 0 then DB.settings.repeatMin = math.floor(v) else Say(T("Enter a number of 0 or more.")) end
     S.Refresh()
 end)
 
-S.secSlider = SSlider(24, -308, 370, "알림창 표시 시간", 5, 30, 1, "%d초",
+S.secSlider = SSlider(24, -308, 370, T("Alert display time"), 5, 30, 1, T("%ds"),
     function() return DB.settings.alertSecs or 12 end,
     function(v) DB.settings.alertSecs = v end)
 
-SLabel("알림 소리", 24, -370)
+SLabel(T("Alert sound"), 24, -370)
 S.soundList = MakeListBox(S, 240, 5, 22)
 S.soundList:SetPoint("TOPLEFT", S, "TOPLEFT", 24, -392)
 S.soundItems = {}
 for _, so in ipairs(SOUNDS) do S.soundItems[#S.soundItems + 1] = { text = so.name, value = so.key } end
 S.soundList.onSelect = function(key)
     DB.settings.soundKey = key
-    PlayKey(key) -- 고르면 바로 들려줌
+    PlayKey(key) -- play it right when picked
     S.Refresh()
 end
 local testStep = 0
 local function TestAlert()
     testStep = testStep % 4 + 1
     local styles = {
-        { 1, "pending", "신화" }, { 2, "accept", "영웅" }, { 3, "pending", "일반" }, { 0, "tentative", "미정 / 난이도 미확정" },
+        { 1, "pending", T("Mythic") }, { 2, "accept", T("Heroic") }, { 3, "pending", T("Normal") }, { 0, "tentative", T("Tentative / unknown difficulty") },
     }
     local st = styles[testStep]
-    Notify(st[2], st[1] > 0 and "알림 테스트" or ("알림 테스트 (" .. st[3] .. ")"),
-        "누를 때마다 난이도별 색이 바뀌어요.\n왼쪽 클릭: 달력 열기 · 오른쪽 클릭: 닫기", nil, st[1])
+    Notify(st[2], st[1] > 0 and T("Test alert") or (T("Test alert (") .. st[3] .. ")"),
+        T("Each press cycles the difficulty colors.\nLeft-click: open calendar · right-click: close"), nil, st[1])
 end
 S.TestAlert = TestAlert
-S.testBtn = SButton("알림 테스트", 272, -392, 130, TestAlert)
+S.testBtn = SButton(T("Test alert"), 272, -392, 130, TestAlert)
 
--- ===== 오른쪽: 화면 =====
-SLabel("|cffffd100화면|r", 440, -40, 16)
-S.scaleSlider = SSlider(440, -70, 370, "UI 크기 (배율)", 0.6, 2.0, 0.05, "%.2f",
+-- ===== right: display =====
+SLabel(T("|cffffd100Display|r"), 440, -40, 16)
+S.scaleSlider = SSlider(440, -70, 370, T("UI scale"), 0.6, 2.0, 0.05, "%.2f",
     function() return DB.settings.scale or 1 end,
     function(v) DB.settings.scale = v; ApplyScale() end)
-S.fsizeSlider = SSlider(440, -122, 370, "글자 크기 보정", -2, 6, 1, "%d",
+S.fsizeSlider = SSlider(440, -122, 370, T("Font size offset"), -2, 6, 1, "%d",
     function() return DB.settings.fsize or 0 end,
     function(v) DB.settings.fsize = v; FSIZE = v; ApplyFonts() end)
 
-SLabel("전체 UI 글꼴", 440, -178)
+SLabel(T("UI font"), 440, -178)
 S.fontList = MakeListBox(S, 370, 4, 22)
 S.fontList:SetPoint("TOPLEFT", S, "TOPLEFT", 440, -200)
 S.fontList.onSelect = function(path)
@@ -3618,21 +3958,21 @@ S.fontList.onSelect = function(path)
     S.Refresh()
 end
 
-SLabel("글꼴 파일 경로 직접 입력 (비우면 기본, 엔터로 적용)", 440, -300)
+SLabel(T("Custom font file path (empty = default, Enter to apply)"), 440, -300)
 S.fontEdit = SEdit(440, -322, 370, function() return DB.settings.font or "" end, function(t)
     SetFontPath(t)
     S.Refresh()
 end)
 
-SLabel("배경색", 440, -364)
+SLabel(T("Background color"), 440, -364)
 S.swatches = {}
 for i, p in ipairs(BG_PRESETS) do
     local row, col = math.floor((i - 1) / 4), (i - 1) % 4
     local b = CreateFrame("Button", nil, S)
     b:SetSize(90, 30); b:SetPoint("TOPLEFT", S, "TOPLEFT", 440 + col * 96, -386 - row * 36)
-    local e = b:CreateTexture(nil, "BACKGROUND")      -- 선택 표시용 테두리
+    local e = b:CreateTexture(nil, "BACKGROUND")      -- selection border
     e:SetPoint("TOPLEFT", -2, 2); e:SetPoint("BOTTOMRIGHT", 2, -2); e:SetColorTexture(0.35, 0.35, 0.35, 1)
-    local t = b:CreateTexture(nil, "BORDER")          -- 이름에 맞는 실제 색
+    local t = b:CreateTexture(nil, "BORDER")          -- the actual color for the name
     t:SetAllPoints(); t:SetColorTexture(p[2], p[3], p[4], 1)
     b.edge = e
     b:SetHighlightTexture(WHITE); b:GetHighlightTexture():SetVertexColor(1, 1, 1, 0.2)
@@ -3645,12 +3985,12 @@ for i, p in ipairs(BG_PRESETS) do
     end)
     S.swatches[i] = b
 end
-S.aSlider = SSlider(440, -466, 370, "배경 불투명도", 50, 100, 1, "%d%%",
+S.aSlider = SSlider(440, -466, 370, T("Background opacity"), 50, 100, 1, "%d%%",
     function() return math.floor(Cl(BgColor()[4] or 0.97) * 100 + 0.5) end,
     function(v) BgMut()[4] = v / 100; ApplyTheme() end)
 
--- ===== 알림 모양 (미리보기) =====
-SLabel("|cffffd100알림 모양 (미리보기)|r", 24, -526, 16)
+-- ===== alert style (preview) =====
+SLabel(T("|cffffd100Alert style (preview)|r"), 24, -526, 16)
 S.styleBtns = {}
 for i, key in ipairs(ALERT_ORDER) do
     S.styleBtns[i] = SButton(ALERT_STYLES[key].name, 24 + (i - 1) * 104, -554, 98, function()
@@ -3658,9 +3998,9 @@ for i, key in ipairs(ALERT_ORDER) do
         S.Refresh()
     end)
 end
-local pvDiff, pvKind = 1, 1 -- 미리보기에 쓰는 난이도 / 응답 상태
-local PV_DIFFS = { { 1, "신화" }, { 2, "영웅" }, { 3, "일반" }, { 0, "난이도 미확정(회색)" } }
-local PV_KINDS = { { "pending", "응답 필요" }, { "accept", "참가 예정" }, { "tentative", "미정(회색)" } }
+local pvDiff, pvKind = 1, 1 -- difficulties / response states used by the preview
+local PV_DIFFS = { { 1, T("Mythic") }, { 2, T("Heroic") }, { 3, T("Normal") }, { 0, T("Unknown difficulty (gray)") } }
+local PV_KINDS = { { "pending", T("Needs reply") }, { "accept", T("Attending") }, { "tentative", T("Tentative (gray)") } }
 S.pvDiffBtn = SButton("", 440, -554, 200, function() pvDiff = pvDiff % #PV_DIFFS + 1; S.Refresh() end)
 S.pvKindBtn = SButton("", 648, -554, 160, function() pvKind = pvKind % #PV_KINDS + 1; S.Refresh() end)
 
@@ -3668,7 +4008,7 @@ local preview = MakeAlert(S, nil, false)
 preview:SetPoint("TOP", S, "TOP", 0, -596)
 S.preview = preview
 preview.t0 = GetTime()
-preview:SetScript("OnUpdate", function(self) -- 미리보기에서도 남은 시간 막대가 움직임
+preview:SetScript("OnUpdate", function(self) -- the time-left bar moves in the preview too
     local t = (GetTime() - self.t0) % 6
     self.timer:SetWidth(math.max(1, self.st.w * (1 - t / 6)))
 end)
@@ -3678,10 +4018,10 @@ local function RefreshPreview()
     local dsel, ksel = PV_DIFFS[pvDiff], PV_KINDS[pvKind]
     local color, dname = AlertColor(ksel[1], nil, dsel[1])
     preview:Layout(key)
-    preview:Fill({ kind = ksel[1], color = color, title = AlertTitle(color, dname, "일정 시작 임박 (50분 후)"),
-                   text = "11/2 20:00 화요 공대 (신화)\n참가: 캐릭터A, 캐릭터B" })
-    S.pvDiffBtn:SetText("미리보기 난이도: " .. dsel[2])
-    S.pvKindBtn:SetText("상태: " .. ksel[2])
+    preview:Fill({ kind = ksel[1], color = color, title = AlertTitle(color, dname, T("Starting soon (in 50m)")),
+                   text = T("11/2 20:00 Tuesday raid (Mythic)\nAttending: CharacterA, CharacterB") })
+    S.pvDiffBtn:SetText(T("Preview difficulty: ") .. dsel[2])
+    S.pvKindBtn:SetText(T("Status: ") .. ksel[2])
     for i, k in ipairs(ALERT_ORDER) do
         S.styleBtns[i]:SetText((k == key and "|cffffd100● |r" or "") .. ALERT_STYLES[k].name)
     end
@@ -3694,10 +4034,10 @@ local function ResetSettings()
         DB.settings[k] = nil
     end
     ApplyAll(); S.Refresh(); UpdateAlertButton()
-    Say("설정을 기본값으로 되돌렸어요.")
+    Say(T("Settings reset to defaults."))
 end
--- ===== 프리셋 =====
-SLabel("|cffffd100공대 프리셋|r", 24, -716, 16)
+-- ===== presets =====
+SLabel(T("|cffffd100Raid presets|r"), 24, -716, 16)
 local function PresetToggle(key, x, w, onText, offText)
     local b = SButton("", x, -744, w, function()
         DB.settings[key] = (DB.settings[key] == false) and nil or false
@@ -3709,26 +4049,39 @@ local function PresetToggle(key, x, w, onText, offText)
     S.presetBtns[#S.presetBtns + 1] = b
     return b
 end
-PresetToggle("presetTpl", 24, 250, "일정 틀도 저장: |cff6fdc8c켬|r", "일정 틀도 저장: |cffff6060끔|r")
-PresetToggle("presetBench", 282, 250, "주전/후보 나누기: |cff6fdc8c켬|r", "주전/후보 나누기: |cffff6060끔|r")
-PresetToggle("presetTent", 540, 270, "명단 저장 인원: |cff6fdc8c수락 + 미정|r", "명단 저장 인원: |cffffd100수락만|r")
-SLabel("|cff9a9aa8일정 틀 = 제목·레이드·난이도·시간·설명. 새 일정에서 프리셋을 고르면 같이 채워져요. "
-    .. "주전/후보를 나누면 '주전만 / 전원' 을 골라 초대할 수 있어요.|r", 24, -778, 11):SetWidth(790)
-SButton("프리셋 관리 열기", 24, -798, 170, function() PR.OpenManager() end)
+PresetToggle("presetTpl", 24, 250, T("Save event template too: |cff6fdc8cOn|r"), T("Save event template too: |cffff6060Off|r"))
+PresetToggle("presetBench", 282, 250, T("Split main/bench: |cff6fdc8cOn|r"), T("Split main/bench: |cffff6060Off|r"))
+PresetToggle("presetTent", 540, 270, T("Roster saves: |cff6fdc8cAccepted + Tentative|r"), T("Roster saves: |cffffd100Accepted only|r"))
+SLabel(T("|cff9a9aa8Event template = title, raid, difficulty, time, description. Picking a preset for a new event fills them in. ")
+    .. T("With main/bench split you can invite 'main only' or 'everyone'.|r"), 24, -778, 11):SetWidth(790)
+SButton(T("Open preset manager"), 24, -798, 170, function() PR.OpenManager() end)
 
-SButton("기본값으로 초기화", 24, -840, 170, ResetSettings)
-SButton("닫기", 690, -840, 120, function() S:Hide() end)
+SButton(T("Reset to defaults"), 24, -840, 170, ResetSettings)
+-- language: auto (game client) -> 한국어 -> English; applies after /reload
+S.langBtn = SButton("", 210, -840, 250, function()
+    local cur = DB.settings.lang
+    DB.settings.lang = (cur == nil and "ko") or (cur == "ko" and "en") or nil
+    S.Refresh()
+    StaticPopup_Show("WARBANDCAL_RELOAD")
+end)
+StaticPopupDialogs["WARBANDCAL_RELOAD"] = {
+    text = T("The language changes after reloading the UI. Reload now?"),
+    button1 = T("Reload"), button2 = T("Later"),
+    OnAccept = function() ReloadUI() end,
+    timeout = 0, whileDead = true, hideOnEscape = true,
+}
+SButton(T("Close"), 690, -840, 120, function() S:Hide() end)
 
 function S.Refresh()
     if not DB then return end
-    S.alertBtn:SetText(DB.settings.alertsOff and "알림: 끔" or "알림: 켬")
+    S.alertBtn:SetText(DB.settings.alertsOff and T("Alerts: Off") or T("Alerts: On"))
     S.soundList:SetItems(S.soundItems, SoundKey())
     local cur, items, known = DB.settings.font or STANDARD_TEXT_FONT, {}, false
     for _, c in ipairs(FONT_CHOICES) do
         items[#items + 1] = { text = c.name .. "   |cff888888" .. c.path .. "|r", value = c.path }
         if c.path == cur then known = true end
     end
-    if not known then items[#items + 1] = { text = "사용자 지정   |cff888888" .. cur .. "|r", value = cur } end
+    if not known then items[#items + 1] = { text = T("Custom   |cff888888") .. cur .. "|r", value = cur } end
     S.fontList:SetItems(items, cur)
     for _, sl in ipairs(S.sliders) do sl.Refresh() end
     for _, eb in ipairs(S.edits) do eb.Refresh() end
@@ -3740,10 +4093,13 @@ function S.Refresh()
     for _, b in ipairs(S.presetBtns or {}) do
         b:SetText(DB.settings[b.key] == false and b.offText or b.onText)
     end
+    local l = DB.settings.lang
+    S.langBtn:SetText("Language / 언어: " .. ((l == "ko" and "한국어") or (l == "en" and "English")
+        or ((GetLocale() == "koKR" and "자동 (한국어)") or "Auto (English)")))
 end
 S:SetScript("OnShow", function()
     local h = UIParent:GetHeight() or 1080
-    S:SetScale(math.min(1, (h * 0.96) / 880)) -- 화면이 낮으면 창을 줄여서 전부 보이게
+    S:SetScale(math.min(1, (h * 0.96) / 880)) -- shrink the window on short screens so everything fits
     S.Refresh()
 end)
 end -- BuildSettings
@@ -3751,23 +4107,22 @@ BuildSettings()
 
 function ToggleSettings() S:SetShown(not S:IsShown()) end
 
--- 헤더의 설정 버튼
+-- settings button in the header
 local cfgBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
 cfgBtn:SetSize(64, 28)
 cfgBtn:SetPoint("TOPLEFT", f, "TOPLEFT", GRID_X + 162, -38)
-cfgBtn:SetText("설정")
+cfgBtn:SetText(T("Settings"))
 cfgBtn:SetScript("OnClick", function() ToggleSettings() end)
 
--- 버튼/입력창 글꼴도 설정에 맞춰 바뀌도록 등록
+-- register buttons/edit boxes so their font follows the settings
 for _, w in ipairs({ prev, nextBtn, todayBtn, alertBtn, cfgBtn, pm.save, pm.del,
                      d.memoSave, d.memoDel, d.accept, d.tent, d.decline, d.invite, d.lock, d.delete }) do
     RegFont(w:GetFontString(), 13, "")
 end
 
 ---------------------------------------------------------------------
--- 이벤트 / 슬래시 명령
+-- Events / slash commands
 ---------------------------------------------------------------------
-f:RegisterEvent("ADDON_LOADED")
 f:RegisterEvent("PLAYER_LOGIN")
 f:RegisterEvent("CALENDAR_UPDATE_EVENT_LIST")
 f:RegisterEvent("CALENDAR_UPDATE_EVENT")
@@ -3779,11 +4134,11 @@ f:SetScript("OnEvent", function(self, event, arg1)
             WarbandCalendarDB = WarbandCalendarDB or {}
             DB = WarbandCalendarDB
             DB.chars = DB.chars or {}
-            DB.info = DB.info or {}     -- 일정 키 → { label, diffId, etype }
-            DB.roster = DB.roster or {} -- 일정 키 → { updated, list = { {n, c, s} } }
-            DB.memos = DB.memos or {}   -- 일정 키 → 내 개인 메모
-            DB.logOv = DB.logOv or {}   -- 일정 키 → { label, diffId } 수동 지정한 로그 기준
-            DB.seen = DB.seen or {}     -- 이미 알려 준 미응답 일정
+            DB.info = DB.info or {}     -- event key → { label, diffId, etype }
+            DB.roster = DB.roster or {} -- event key → { updated, list = { {n, c, s} } }
+            DB.memos = DB.memos or {}   -- event key → my private note
+            DB.logOv = DB.logOv or {}   -- event key → { label, diffId } manual log basis
+            DB.seen = DB.seen or {}     -- unanswered events already announced
             DB.settings = DB.settings or {}
             DB.settings.fired = DB.settings.fired or {}
             for _, t in ipairs({ DB.info, DB.roster, DB.memos, DB.logOv }) do setmetatable(t, FALLBACK_MT) end
@@ -3795,19 +4150,19 @@ f:SetScript("OnEvent", function(self, event, arg1)
         return
     end
     if event == "PLAYER_LOGIN" then
-        C_Calendar.OpenCalendar() -- 로드되면 CALENDAR_UPDATE_EVENT_LIST가 옴
-        C_Timer.NewTicker(30, function() pcall(CheckReminders); UpdateMinimapDay() end) -- 30초마다 리마인더 확인, 날짜 갱신
+        C_Calendar.OpenCalendar() -- CALENDAR_UPDATE_EVENT_LIST follows once loaded
+        C_Timer.NewTicker(30, function() pcall(CheckReminders); UpdateMinimapDay() end) -- check reminders and refresh the date every 30 seconds
         return
     end
     if not DB then return end
 
-    -- 백그라운드 보강으로 열린 일정은 난이도/참가자만 읽고 닫음
+    -- events opened by the background fill-in: read difficulty/invitees, then close
     if event == "CALENDAR_OPEN_EVENT" and busy then
         if not busy.opened then busy.opened = true; FinishEnrich() end
         return
     end
 
-    -- 창이 닫혀 있어도 접속한 캐릭터의 일정은 항상 저장
+    -- always save the logged-in character's events, even with the window closed
     if event == "CALENDAR_UPDATE_EVENT_LIST" then
         pcall(Snapshot)
         pcall(CheckReminders)
@@ -3836,20 +4191,29 @@ SlashCmdList["WARBANDCAL"] = function(msg)
             S.TestAlert()
         elseif sub == "sound" then
             DB.settings.soundKey = (SoundKey() == "OFF") and "READY_CHECK" or "OFF"
-            Say(DB.settings.soundKey == "OFF" and "알림 소리 끔" or "알림 소리 켬")
+            Say(DB.settings.soundKey == "OFF" and T("Alert sound off") or T("Alert sound on"))
         elseif sub == "lead" then
             local nums = {}
             for n in string.gmatch(rest, "%d+") do nums[#nums + 1] = tonumber(n) end
-            if #nums == 0 then Say("사용법: /wcal alert lead 60 10  (시작 N분 전에 알림)"); return end
+            if #nums == 0 then Say(T("Usage: /wcal alert lead 60 10  (alert N minutes before start)")); return end
             table.sort(nums)
             DB.settings.lead = nums
-            Say("시작 전 알림: " .. table.concat(nums, "분, ") .. "분 전")
+            Say(T("Alerts before start: ") .. table.concat(nums, T(" min, ")) .. T(" min"))
         else
             DB.settings.alertsOff = not DB.settings.alertsOff
-            Say(DB.settings.alertsOff and "알림 끔" or "알림 켬")
+            Say(DB.settings.alertsOff and T("Alerts off") or T("Alerts on"))
         end
         UpdateAlertButton()
         pcall(CheckReminders)
+        return
+    end
+    if cmd == "lang" or cmd == "language" or cmd == "언어" then
+        local v = (arg or ""):lower()
+        if v == "ko" or v == "kr" or v == "korean" or v == "한국어" then DB.settings.lang = "ko"
+        elseif v == "en" or v == "english" or v == "영어" then DB.settings.lang = "en"
+        elseif v == "auto" or v == "자동" then DB.settings.lang = nil
+        else Say("/wcal lang ko | en | auto"); return end
+        StaticPopup_Show("WARBANDCAL_RELOAD")
         return
     end
     if cmd == "preset" or cmd == "프리셋" then
@@ -3859,7 +4223,7 @@ SlashCmdList["WARBANDCAL"] = function(msg)
     if cmd == "merge" then
         if not DB then return end
         DB.settings.mergeByTitle = not DB.settings.mergeByTitle
-        Say(DB.settings.mergeByTitle and "제목·시간이 같은 일정을 하나로 합쳐서 봐요 (예전 방식)" or "일정 ID로 구분해서 따로 봐요 (기본)")
+        Say(DB.settings.mergeByTitle and T("Events with the same title and time are merged (old behavior)") or T("Events are kept apart by event ID (default)"))
         if f:IsShown() then Refresh() end
         return
     end
@@ -3873,30 +4237,45 @@ SlashCmdList["WARBANDCAL"] = function(msg)
     end
     if cmd == "scale" then
         local v = tonumber(arg)
-        if not DB or not v or v < 0.6 or v > 2 then Say("사용법: /wcal scale 1.2  (0.6 ~ 2.0)"); return end
-        DB.settings.scale = v; ApplyScale(); S.Refresh(); Say("배율 " .. v)
+        if not DB or not v or v < 0.6 or v > 2 then Say(T("Usage: /wcal scale 1.2  (0.6 - 2.0)")); return end
+        DB.settings.scale = v; ApplyScale(); S.Refresh(); Say(T("Scale ") .. v)
         return
     end
     if cmd == "minimap" then
         if not DB then return end
         DB.settings.mmHide = not DB.settings.mmHide
         PlaceMinimapButton()
-        Say(DB.settings.mmHide and "미니맵 버튼 숨김" or "미니맵 버튼 표시")
+        Say(DB.settings.mmHide and T("Minimap button hidden") or T("Minimap button shown"))
         return
     end
     if cmd == "info" then
         if not DB then return end
         for key, m in pairs(DB.info) do
-            Say(string.format("%s => %s (난이도 ID %s)", key, m.label or "-", tostring(m.diffId)))
+            Say(string.format(T("%s => %s (difficulty ID %s)"), key, m.label or "-", tostring(m.diffId)))
         end
         return
     end
     if cmd == "chars" then
         if not DB then return end
         for key, c in pairs(DB.chars) do
-            Say(string.format("%s - 마지막 동기화 %s", key, c.updated and date("%m/%d %H:%M", c.updated) or "?"))
+            Say(string.format(T("%s - last synced %s"), key, c.updated and date("%m/%d %H:%M", c.updated) or "?"))
         end
         return
     end
     f:SetShown(not f:IsShown())
 end
+
+-- the ADDON_LOADED event has already fired (it started Main), so run its handler now
+f:GetScript("OnEvent")(f, "ADDON_LOADED", ADDON)
+end -- Main
+
+local boot = CreateFrame("Frame")
+boot:RegisterEvent("ADDON_LOADED")
+boot:SetScript("OnEvent", function(self, _, name)
+    if name ~= ADDON then return end
+    self:UnregisterEvent("ADDON_LOADED")
+    local saved = WarbandCalendarDB and WarbandCalendarDB.settings
+    local pref = saved and saved.lang
+    if pref == "ko" or pref == "en" then LANG = pref else LANG = (GetLocale() == "koKR") and "ko" or "en" end
+    Main()
+end)

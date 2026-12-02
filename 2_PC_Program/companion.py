@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """
-Warband Calendar Companion (PC 프로그램)
+Warband Calendar Companion (PC program)
 
-하나의 프로그램으로 다음을 모두 처리해요. 실행하면 브라우저에 제어판(http://localhost:8765/app)이 열려요.
-  - 와우 폴더 자동 찾기 + 애드온 설치/업데이트
-  - Warcraft Logs 로그 점수 동기화 (게임에서 로그아웃/리로드하면 자동으로)
-  - 모바일 연동 (QR 코드, 외부 접속 터널)
-  - 컴퓨터를 켤 때 자동 실행
-설정은 %APPDATA%\\WarbandCalendar\\config.json 에 저장돼요. (비밀키는 이 PC 밖으로 나가지 않아요)
+One program for everything (the window is gui.py; --no-gui opens a browser control panel at http://localhost:8765/app):
+  - finds the WoW folder, installs/updates the add-on
+  - syncs Warcraft Logs scores (automatically when you log out / reload in game)
+  - mobile access (Google Drive, QR codes, external tunnel)
+  - starts with Windows
+Settings live in %APPDATA%/WarbandCalendar/config.json. (The secret never leaves this PC.)
 """
 import argparse
 import contextlib
@@ -31,27 +31,29 @@ from urllib.parse import parse_qs, urlparse
 import calendar_server as cs
 import wcl_sync as w
 import updater as up
+import i18n
+from i18n import T
 
 APP_NAME = "WarbandCalendar"
-VERSION = "1.2"                                    # GitHub 릴리스 태그(v1.2)와 같은 번호 (자동 빌드가 태그로 바꿔 넣음)
+VERSION = "1.2"                                    # same number as the GitHub release tag (v1.2); the release build fills it in from the tag
 HERE = os.path.dirname(os.path.abspath(__file__))
-BUNDLE = getattr(sys, "_MEIPASS", HERE)           # PyInstaller 로 묶었을 때 파일이 풀리는 위치
+BUNDLE = getattr(sys, "_MEIPASS", HERE)           # where bundled files are unpacked when built with PyInstaller
 FROZEN = bool(getattr(sys, "frozen", False))
 
 DEFAULTS = {"client_id": "", "client_secret": "", "region": "kr", "wow_dir": "", "auto_sync": True,
             "cache_hours": 12, "port": 8765, "mobile_token": "", "realm_aliases": {}, "zones": {},
             "zone_id": 0, "locale_domain": "ko", "mobile_require_token": False,
             "drive_export": False, "drive_dir": "", "drive_pdf": True, "gas_url": "", "gas_ver": 0,
-            "update_check": True, "skip_version": ""}
+            "update_check": True, "skip_version": "", "lang": ""}
 
-REPORT_NAME = "레이드 응답 현황.pdf"
+REPORT_NAME = T("Raid responses.pdf")
 
 
 # ---------------------------------------------------------------------------
-# 구글 드라이브 (PC용 Google Drive 가 만든 폴더에 PDF 를 쓰면 자동으로 올라감)
+# Google Drive (files written to the Google Drive for desktop folder are uploaded automatically)
 # ---------------------------------------------------------------------------
 def write_atomic(path, data):
-    """다 쓴 뒤 바꿔 끼움 (드라이브가 반쯤 쓴 파일을 올리지 않게)"""
+    """Write fully, then swap in (so Drive never uploads a half-written file)"""
     tmp = path + ".tmp"
     with open(tmp, "wb") as fh:
         fh.write(data if isinstance(data, bytes) else data.encode("utf-8"))
@@ -59,7 +61,7 @@ def write_atomic(path, data):
 
 
 def viewer_html():
-    """폰 화면(mobile/index.html)을 앱스 스크립트용으로 (PC 서버 전용 링크는 뺌)"""
+    """The mobile page (mobile/index.html) prepared for Apps Script (drops links only the PC server serves)"""
     with open(os.path.join(BUNDLE, "mobile", "index.html"), encoding="utf-8") as fh:
         html = fh.read()
     html = html.replace('<link rel="manifest" href="manifest.webmanifest">\n', "")
@@ -68,7 +70,7 @@ def viewer_html():
 
 
 def gas_version(code=None):
-    """Code.gs 맨 위의 SCRIPT_VERSION 번호 (모바일 웹 페이지 코드가 바뀌었는지 비교용)"""
+    """SCRIPT_VERSION at the top of Code.gs (to tell whether the web page script changed)"""
     import re
     try:
         m = re.search(r"SCRIPT_VERSION\s*=\s*(\d+)", code if code is not None else gas_code())
@@ -83,7 +85,7 @@ def gas_code():
 
 
 def find_drive_dirs():
-    """PC용 Google Drive 의 '내 드라이브' 폴더 후보"""
+    """Candidate 'My Drive' folders of Google Drive for desktop"""
     out, home = [], os.path.expanduser("~")
     names = ("My Drive", "내 드라이브")
     if os.name == "nt":
@@ -117,7 +119,7 @@ def appdir():
 
 
 # ---------------------------------------------------------------------------
-# 비밀키 보호: Windows 에서는 DPAPI 로 암호화해서 저장 (이 PC/이 Windows 계정에서만 복호화 가능)
+# Secret protection: encrypted with DPAPI on Windows (only this PC / Windows account can decrypt it)
 # ---------------------------------------------------------------------------
 def _dpapi(data, protect):
     import ctypes
@@ -131,14 +133,14 @@ def _dpapi(data, protect):
     blob_out = Blob()
     fn = ctypes.windll.crypt32.CryptProtectData if protect else ctypes.windll.crypt32.CryptUnprotectData
     if not fn(ctypes.byref(blob_in), None, None, None, None, 0, ctypes.byref(blob_out)):
-        raise OSError("DPAPI 실패")
+        raise OSError(T("DPAPI failed"))
     out = ctypes.string_at(blob_out.pbData, blob_out.cbData)
     ctypes.windll.kernel32.LocalFree(blob_out.pbData)
     return out
 
 
 def protect_secret(text):
-    """암호화된 문자열(dpapi:...)을 돌려줌. 지원하지 않는 환경이면 None"""
+    """Return the encrypted string (dpapi:...). None where unsupported"""
     if os.name != "nt" or not text:
         return None
     try:
@@ -154,7 +156,7 @@ def unprotect_secret(token):
 
 
 # ---------------------------------------------------------------------------
-# 설정
+# Settings
 # ---------------------------------------------------------------------------
 class Config:
     def __init__(self, path):
@@ -172,7 +174,7 @@ class Config:
             try:
                 self.data["client_secret"] = unprotect_secret(enc)
             except Exception:
-                self.data["client_secret"] = ""   # 다른 PC/다른 Windows 계정으로 옮긴 경우
+                self.data["client_secret"] = ""   # moved to another PC / Windows account
                 self.secret_error = True
         if not self.data.get("mobile_token"):
             self.data["mobile_token"] = secrets.token_urlsafe(9)
@@ -184,9 +186,9 @@ class Config:
         if secret:
             enc = protect_secret(secret)
             if enc:
-                out["client_secret_enc"] = enc    # 암호화해서 저장 (파일을 봐도 비밀키가 보이지 않아요)
+                out["client_secret_enc"] = enc    # store encrypted (the secret isn't readable in the file)
             else:
-                out["client_secret"] = secret     # 암호화를 못 쓰는 환경: 그대로 저장
+                out["client_secret"] = secret     # no encryption available: store as is
         tmp = self.path + ".tmp"
         with open(tmp, "w", encoding="utf-8") as fh:
             json.dump(out, fh, ensure_ascii=False, indent=2)
@@ -197,7 +199,7 @@ class Config:
             pass
 
     def engine(self):
-        """wcl_sync / calendar_server 가 쓰는 형태의 설정"""
+        """Settings in the shape wcl_sync / calendar_server expect"""
         e = dict(self.data)
         wow = (self.data.get("wow_dir") or "").replace("\\", "/").rstrip("/")
         e["savedvariables"] = f"{wow}/WTF/Account/*/SavedVariables/WarbandCalendar.lua" if wow else ""
@@ -206,10 +208,10 @@ class Config:
 
 
 # ---------------------------------------------------------------------------
-# 와우 폴더 찾기 / 애드온 설치
+# Finding the WoW folder / installing the add-on
 # ---------------------------------------------------------------------------
 def normalize_wow_dir(path):
-    """사용자가 넣은 경로를 '_retail_' 폴더로 정리. 올바르지 않으면 ''"""
+    """Normalize a user path to the '_retail_' folder. '' when invalid"""
     if not path:
         return ""
     p = os.path.normpath(os.path.expanduser(path.strip().strip('"')))
@@ -256,18 +258,18 @@ def detect_wow():
     return found
 
 
-ADDON_DIR_NAME = "1_게임에_넣을_애드온"                    # 압축 파일 안의 '게임에 넣을 애드온' 폴더
+ADDON_DIR_NAME = "1_WoW_AddOn"                    # the 'WoW add-on' folder inside the zip
 
 
 def addon_source():
     parent = os.path.normpath(os.path.join(HERE, ".."))
     cands = [os.path.join(BUNDLE, "addon", "WarbandCalendar"), os.path.join(HERE, "addon", "WarbandCalendar"),
              os.path.join(parent, ADDON_DIR_NAME, "WarbandCalendar")]
-    try:                                                   # 폴더 이름을 바꿨어도 옆 폴더에서 찾기
+    try:                                                   # look in sibling folders even if it was renamed
         cands += [os.path.join(parent, d, "WarbandCalendar") for d in sorted(os.listdir(parent))]
     except OSError:
         pass
-    cands.append(parent)                                   # 예전 구성(애드온 폴더 안에 tools)
+    cands.append(parent)                                   # old layout (tools inside the add-on folder)
     for cand in cands:
         if os.path.exists(os.path.join(cand, "WarbandCalendar.toc")):
             return cand
@@ -297,22 +299,22 @@ def file_fingerprint(path):
 def install_addon(wow_dir):
     src = addon_source()
     if not src:
-        raise RuntimeError("프로그램에 애드온 파일이 들어 있지 않아요.")
+        raise RuntimeError(T("The add-on files are not included in the program."))
     dst = os.path.join(wow_dir, "Interface", "AddOns", "WarbandCalendar")
     os.makedirs(dst, exist_ok=True)
     for name in ("WarbandCalendar.toc", "WarbandCalendar.lua"):
         target = os.path.join(dst, name)
         if os.path.exists(target) and file_fingerprint(target) != file_fingerprint(os.path.join(src, name)):
-            shutil.copy2(target, target + ".bak")           # 이전 파일은 .bak 으로 남겨 둠
+            shutil.copy2(target, target + ".bak")           # keep the previous file as .bak
         shutil.copy2(os.path.join(src, name), target)
     data_target = os.path.join(dst, "WarbandCalendarData.lua")
-    if not os.path.exists(data_target):                      # 이미 받아 둔 로그 점수는 지우지 않음
+    if not os.path.exists(data_target):                      # never delete downloaded log scores
         shutil.copy2(os.path.join(src, "WarbandCalendarData.lua"), data_target)
     return dst
 
 
 # ---------------------------------------------------------------------------
-# 외부 접속(cloudflared) 관리: 창 없이 실행되므로 프로그램이 직접 끄고 정리함
+# External access (cloudflared): it runs without a window, so the program stops and cleans it up itself
 # ---------------------------------------------------------------------------
 def _pid_file():
     return os.path.join(appdir(), "tunnel.pid")
@@ -330,7 +332,7 @@ def remember_tunnel_pid(pid):
 
 
 def stop_tunnel(proc):
-    """터널 끄기 (안 꺼지면 강제로)"""
+    """Stop the tunnel (forcefully if needed)"""
     try:
         proc.terminate()
         proc.wait(timeout=5)
@@ -342,7 +344,7 @@ def stop_tunnel(proc):
 
 
 def kill_stale_tunnel(log=None):
-    """지난번에 프로그램이 비정상 종료돼 남아 있는 cloudflared 를 정리 (창이 없어서 사용자가 끌 수 없음)"""
+    """Clean up a cloudflared left behind by a crash (it has no window the user could close)"""
     try:
         with open(_pid_file()) as fh:
             pid = int(fh.read().strip() or 0)
@@ -357,13 +359,13 @@ def kill_stale_tunnel(log=None):
         if "cloudflared" in out:
             subprocess.run(["taskkill", "/PID", str(pid), "/F"], capture_output=True, timeout=10, **cs.hidden_popen_kwargs())
             if log:
-                log("지난번에 남아 있던 터널 프로그램을 정리했어요.")
+                log(T("Cleaned up a tunnel process left over from last time."))
     except Exception:
         pass
 
 
 # ---------------------------------------------------------------------------
-# 시작 프로그램 등록 (Windows)
+# Start with Windows
 # ---------------------------------------------------------------------------
 def startup_dir():
     return os.path.join(os.environ.get("APPDATA", ""), "Microsoft", "Windows", "Start Menu", "Programs", "Startup")
@@ -376,7 +378,7 @@ def autostart_path():
 def set_autostart(enable, target_dir=None):
     path = os.path.join(target_dir, "WarbandCalendarCompanion.vbs") if target_dir else autostart_path()
     if not path:
-        raise RuntimeError("시작 프로그램 등록은 Windows 에서만 지원해요.")
+        raise RuntimeError(T("Starting with Windows is only supported on Windows."))
     if not enable:
         if os.path.exists(path):
             os.remove(path)
@@ -397,7 +399,7 @@ def set_autostart(enable, target_dir=None):
 
 
 # ---------------------------------------------------------------------------
-# 제어판 로직
+# Control panel logic
 # ---------------------------------------------------------------------------
 class LogWriter(io.TextIOBase):
     def __init__(self, sink):
@@ -439,7 +441,7 @@ class App:
         w.CACHE_FILE = os.path.join(os.path.dirname(cfg.path), "wcl_cache.json")
         self.refresh_engine()
 
-    # --- 공통
+    # --- common
     def log(self, msg):
         with self.lock:
             self.seq += 1
@@ -456,16 +458,16 @@ class App:
         d = self.cfg.data
         return bool(d["client_id"] and d["client_secret"])
 
-    # --- 상태
+    # --- status
     def detect_async(self):
-        """와우 설치 폴더 찾기 (드라이브를 훑으므로 백그라운드에서 한 번만)"""
+        """Find WoW installs (scans drives, so once in the background)"""
         try:
             self.detected = detect_wow()
         except Exception:
             self.detected = []
 
     def scores_info(self, addon_dir):
-        """(점수 개수, 생성 시각) - 파일이 바뀔 때만 다시 읽음"""
+        """(score count, generated time) - only re-read when the file changes"""
         path = os.path.join(addon_dir, "WarbandCalendarData.lua") if addon_dir else None
         if not path or not os.path.exists(path):
             return 0, 0
@@ -480,13 +482,13 @@ class App:
             return 0, 0
 
     def _safe(self, label, fn, default):
-        """한 항목의 오류가 화면 전체를 멈추지 않게: 오류는 기록(진행 기록 + app.log)하고 기본값을 돌려줌"""
+        """Keep one failing item from freezing the whole screen: log the error (activity log + app.log) and return a default"""
         try:
             return fn()
         except Exception as exc:
             if label not in self._reported:
                 self._reported.add(label)
-                self.log(f"! 상태 확인 오류({label}): {exc.__class__.__name__}: {exc}")
+                self.log(T("! Status check error ({0}): {1}: {2}", label, exc.__class__.__name__, exc))
                 log_crash()
             return default
 
@@ -499,31 +501,31 @@ class App:
         wow = d.get("wow_dir") or ""
         eng = self.cfg.engine()
         S = self._safe
-        src = S("애드온 파일", addon_source, None)
+        src = S(T("add-on files"), addon_source, None)
         installed_dir = os.path.join(wow, "Interface", "AddOns", "WarbandCalendar") if wow else None
-        installed = S("설치 확인", lambda: bool(installed_dir and os.path.exists(os.path.join(installed_dir, "WarbandCalendar.toc"))), False)
-        needs_update = S("업데이트 확인", lambda: bool(installed and src and file_fingerprint(os.path.join(installed_dir, "WarbandCalendar.lua"))
+        installed = S(T("install check"), lambda: bool(installed_dir and os.path.exists(os.path.join(installed_dir, "WarbandCalendar.toc"))), False)
+        needs_update = S(T("update check"), lambda: bool(installed and src and file_fingerprint(os.path.join(installed_dir, "WarbandCalendar.lua"))
                                                     != file_fingerprint(os.path.join(src, "WarbandCalendar.lua"))), False)
-        sv = S("저장 파일", lambda: w.newest_savedvars(eng["savedvariables"]) if eng["savedvariables"] else None, None)
-        sc_count, sc_gen = S("점수 파일", lambda: self.scores_info(eng["addon_dir"]), (0, 0))
-        urls = S("접속 주소", lambda: [{"name": n, "url": u, "note": note} for n, u, note in cs.access_urls(self.state, self.port)], [])
+        sv = S(T("save file"), lambda: w.newest_savedvars(eng["savedvariables"]) if eng["savedvariables"] else None, None)
+        sc_count, sc_gen = S(T("score file"), lambda: self.scores_info(eng["addon_dir"]), (0, 0))
+        urls = S(T("access addresses"), lambda: [{"name": n, "url": u, "note": note} for n, u, note in cs.access_urls(self.state, self.port)], [])
         return {
-            "version": VERSION, "platform": os.name, "frozen": FROZEN, "now": time.time(),
+            "version": VERSION, "lang": i18n.LANG, "platform": os.name, "frozen": FROZEN, "now": time.time(),
             "config": {"client_id": d["client_id"], "has_secret": bool(d["client_secret"]), "region": d["region"],
                        "auto_sync": d["auto_sync"], "wow_dir": wow},
             "wow": {"valid": bool(wow and os.path.isdir(os.path.join(wow, "Interface"))), "detected": list(self.detected) if not wow else []},
-            "addon": {"installed": installed, "version": S("설치된 버전", lambda: toc_version(installed_dir) if installed else None, None),
-                      "bundled": S("애드온 버전", lambda: toc_version(src) if src else None, None),
+            "addon": {"installed": installed, "version": S(T("installed version"), lambda: toc_version(installed_dir) if installed else None, None),
+                      "bundled": S(T("add-on version"), lambda: toc_version(src) if src else None, None),
                       "has_source": bool(src), "needs_update": needs_update},
-            "save": {"found": bool(sv), "mtime": S("저장 파일 시각", lambda: os.path.getmtime(sv) if sv else None, None)},
+            "save": {"found": bool(sv), "mtime": S(T("save file time"), lambda: os.path.getmtime(sv) if sv else None, None)},
             "scores": {"count": sc_count, "generated": sc_gen},
             "sync": {"running": self.syncing, "last": self.last, "creds": self.creds_ok()},
             "server": {"port": self.port, "urls": urls, "token_required": bool(self.state.require_token)},
             "tunnel": {"on": bool(self.tunnel), "url": self.state.public_url, "installed": S("cloudflared", lambda: bool(cs.find_cloudflared()), False)},
-            "autostart": S("자동 실행", lambda: bool(autostart_path() and os.path.exists(autostart_path())), False),
+            "autostart": S(T("start with Windows"), lambda: bool(autostart_path() and os.path.exists(autostart_path())), False),
             "drive": {"on": bool(d.get("drive_export")), "dir": d.get("drive_dir") or "", "pdf": d.get("drive_pdf", True),
                       "gas_url": d.get("gas_url") or "",
-                      "target": S("드라이브 폴더", self.drive_target, ""), "last": self.export_last},
+                      "target": S(T("Drive folder"), self.drive_target, ""), "last": self.export_last},
             "update": dict(self.update, on=bool(d.get("update_check", True)), skip=d.get("skip_version") or "",
                            job=dict(self.update_job), can_self=bool(FROZEN and os.name == "nt")),
             "gas": {"need": int(d.get("gas_ver") or 0), "bundled": gas_version()},
@@ -531,7 +533,7 @@ class App:
         }
 
     def diagnostics(self):
-        """문제가 생겼을 때 보여줄 환경 정보 (비밀키는 넣지 않음)"""
+        """Environment info for bug reports (no secrets)"""
         import platform
         info = [f"Warband Calendar Companion {VERSION}", f"Python {sys.version.split()[0]} / {platform.platform()}", f"frozen={FROZEN}"]
         for mod in ("tkinter", "requests", "lupa", "qrcode", "reportlab"):
@@ -539,36 +541,36 @@ class App:
                 __import__(mod)
                 info.append(f"{mod}: OK")
             except Exception as exc:
-                info.append(f"{mod}: 없음 ({exc.__class__.__name__})")
-        info.append(f"설정 파일: {self.cfg.path}")
-        info.append(f"와우 폴더: {self.cfg.data.get('wow_dir') or '(없음)'}")
-        info.append(f"애드온 원본: {addon_source() or '(없음)'}")
+                info.append(T("{0}: missing ({1})", mod, exc.__class__.__name__))
+        info.append(T("Settings file: {0}", self.cfg.path))
+        info.append(T("WoW folder: {0}", self.cfg.data.get('wow_dir') or T('(none)')))
+        info.append(T("Add-on source: {0}", addon_source() or T('(none)')))
         try:
             with open(os.path.join(os.path.dirname(self.cfg.path), "app.log"), encoding="utf-8") as fh:
                 tail = fh.read()[-1500:]
-            info.append("--- app.log (끝부분) ---\n" + tail)
+            info.append(T("--- app.log (last lines) ---\n") + tail)
         except OSError:
-            info.append("app.log 없음")
+            info.append(T("no app.log"))
         return "\n".join(info)
 
-    # --- 동작
-    def sync_now(self, reason="수동"):
+    # --- actions
+    def sync_now(self, reason=T("manual")):
         if not self.sync_lock.acquire(blocking=False):
             return False
         self.syncing = True
         try:
-            self.log(f"동기화 시작 ({reason})")
+            self.log(T("Sync started ({0})", reason))
             eng = self.cfg.engine()
             if not eng["savedvariables"]:
-                raise RuntimeError("먼저 와우 폴더를 지정해 주세요.")
+                raise RuntimeError(T("Choose the WoW folder first."))
             if not self.creds_ok():
-                raise RuntimeError("Warcraft Logs 클라이언트 ID/비밀키를 먼저 저장해 주세요.")
+                raise RuntimeError(T("Save the Warcraft Logs client ID / secret first."))
             writer = LogWriter(self.log)
             with contextlib.redirect_stdout(writer):
                 db, _ = w.read_savedvars(eng["savedvariables"])
                 scores = w.sync(eng, db, client_factory=self.factory)
             self.last = {"time": time.time(), "ok": True, "count": len(scores) if scores else 0,
-                         "msg": f"{len(scores)}명의 점수를 저장했어요." if scores else "조회할 공격대 일정이 없거나 새 점수가 없어요."}
+                         "msg": T("Saved scores for {0} players.", len(scores)) if scores else T("No raid events to look up, or no new scores.")}
         except (Exception, SystemExit) as exc:
             msg = str(exc) or exc.__class__.__name__
             self.last = {"time": time.time(), "ok": False, "count": 0, "msg": msg}
@@ -578,10 +580,10 @@ class App:
             self.sync_lock.release()
             self.state.sig = None
         if self.cfg.data.get("drive_export"):
-            self.export_report("점수 갱신")
+            self.export_report(T("scores updated"))
         return True
 
-    # ---- 구글 드라이브로 응답 현황 PDF 내보내기 ----
+    # ---- export to Google Drive ----
     def drive_target(self):
         d = self.cfg.data.get("drive_dir") or ""
         if not d:
@@ -589,38 +591,38 @@ class App:
             d = found[0] if found else ""
         return d
 
-    def export_report(self, reason="수동"):
-        """응답 현황 PDF 를 구글 드라이브 폴더에 씀 (PC용 Google Drive 가 올려 줌)"""
+    def export_report(self, reason=T("manual")):
+        """Write the mobile page data / response PDF to the Google Drive folder (Google Drive for desktop uploads it)"""
         if not self.export_lock.acquire(blocking=False):
-            return {"ok": False, "msg": "이미 만드는 중이에요."}
+            return {"ok": False, "msg": T("Already in progress.")}
         try:
             base = self.drive_target()
             if not base or not os.path.isdir(base):
-                raise RuntimeError("Google Drive 폴더를 찾지 못했어요. PC용 Google Drive 를 설치하고 로그인하거나, 폴더를 직접 골라 주세요.")
-            self.state.sig = None                                  # 최신 저장 파일로 다시 읽음
+                raise RuntimeError(T("Google Drive folder not found. Install and sign in to Google Drive for desktop, or pick the folder yourself."))
+            self.state.sig = None                                  # re-read from the newest save file
             payload = self.state.calendar_json()
             cal = json.loads(payload.decode("utf-8"))
             folder = os.path.join(base, "WarbandCalendar")
             os.makedirs(folder, exist_ok=True)
-            # 1) 모바일 웹 페이지(앱스 스크립트)가 읽는 데이터와 화면
+            # 1) data and page read by the mobile web page (Apps Script)
             write_atomic(os.path.join(folder, "calendar.json"), payload)
             write_atomic(os.path.join(folder, "viewer.html"), viewer_html())
-            done = ["모바일 웹 페이지 데이터"]
+            done = [T("mobile web page data")]
             path = os.path.join(folder, "calendar.json")
-            # 2) 오프라인용 PDF (설정에서 끌 수 있음)
+            # 2) offline PDF (can be turned off)
             n = sum(1 for _ in cal.get("events", []))
             if self.cfg.data.get("drive_pdf", True):
                 import report_pdf
                 path = os.path.join(folder, REPORT_NAME)
                 n = report_pdf.build_report(cal, path)
                 done.append("PDF")
-            self.export_last = {"time": time.time(), "ok": True, "path": folder, "msg": " · ".join(done) + f" 저장 (일정 {n}개)"}
-            self.log(f"Google Drive에 저장했어요 ({reason}): {folder}")
-            return {"ok": True, "msg": f"저장했어요 ({', '.join(done)}) · {folder}"}
+            self.export_last = {"time": time.time(), "ok": True, "path": folder, "msg": " · ".join(done) + T(" saved ({0} events)", n)}
+            self.log(T("Saved to Google Drive ({0}): {1}", reason, folder))
+            return {"ok": True, "msg": T("Saved ({0}) · {1}", ', '.join(done), folder)}
         except Exception as exc:
             msg = str(exc) or exc.__class__.__name__
             self.export_last = {"time": time.time(), "ok": False, "path": None, "msg": msg}
-            self.log("! 응답 현황 PDF: " + msg)
+            self.log(T("! Response PDF: ") + msg)
             return {"ok": False, "msg": msg}
         finally:
             self.export_lock.release()
@@ -632,18 +634,18 @@ class App:
             self.cfg.data["drive_export"] = bool(on)
         self.cfg.save()
         if self.cfg.data["drive_export"]:
-            threading.Thread(target=self.export_report, args=("켜기",), daemon=True).start()
+            threading.Thread(target=self.export_report, args=(T("turned on"),), daemon=True).start()
         return {"ok": True}
 
-    # --- 새 버전 확인 / 자동 업데이트
+    # --- update check / self-update
     def check_update(self, manual=False):
         info = up.check(VERSION)
         self.update = info
         if info.get("available") and self._update_logged != info["latest"]:
             self._update_logged = info["latest"]
-            self.log(f"새 버전이 나왔어요: {VERSION} → {info['latest']}")
+            self.log(T("New version available: {0} → {1}", VERSION, info['latest']))
         elif manual:
-            self.log(info["error"] or f"지금이 최신 버전이에요 ({VERSION}).")
+            self.log(info["error"] or T("You have the latest version ({0}).", VERSION))
         return info
 
     def update_loop(self):
@@ -652,7 +654,7 @@ class App:
         while True:
             if self.cfg.data.get("update_check", True):
                 self.check_update()
-            if self.stop.wait(6 * 3600):                      # 6시간마다
+            if self.stop.wait(6 * 3600):                      # every 6 hours
                 return
 
     def set_update_check(self, on):
@@ -662,7 +664,7 @@ class App:
         self.cfg.data["skip_version"] = version or ""; self.cfg.save()
 
     def apply_update(self):
-        """새 exe 를 받아 바꾸고 다시 켬. 성공하면 이 프로그램을 끔"""
+        """Download and swap in the new exe, then restart. On success this program exits"""
         job = self.update_job
         if job["state"] == "busy":
             return False
@@ -671,16 +673,16 @@ class App:
         def prog(got, total):
             job["got"], job["total"] = got, total or job["total"]
         try:
-            self.log(f"새 버전({self.update.get('latest')}) 내려받는 중…")
+            self.log(T("Downloading version {0}…", self.update.get('latest')))
             up.install_and_restart(self.update, prog)
             job["state"] = "done"
-            self.log("업데이트를 마쳤어요. 새 버전으로 다시 켜요.")
+            self.log(T("Update done. Restarting with the new version."))
             if self.shutdown_cb:
                 self.shutdown_cb()
             return True
         except Exception as exc:
             job.update(state="error", error=str(exc))
-            self.log(f"! 업데이트 실패: {exc}")
+            self.log(T("! Update failed: {0}", exc))
             log_crash()
             return False
 
@@ -697,34 +699,34 @@ class App:
                     continue
                 st = os.stat(path)
                 sig = (path, st.st_mtime, st.st_size)
-                if sig != last and time.time() - st.st_mtime > 3:   # 게임이 쓰는 중이면 잠깐 기다림
+                if sig != last and time.time() - st.st_mtime > 3:   # wait a moment while the game is still writing
                     first = last is None
                     last = sig
                     if want_sync:
-                        self.sync_now("저장 파일이 바뀜")          # 끝나면 PDF 도 다시 만듦
+                        self.sync_now(T("save file changed"))          # afterwards rebuild the Drive export too
                     elif want_pdf and not (first and self.export_last["time"]):
-                        self.export_report("저장 파일이 바뀜")
+                        self.export_report(T("save file changed"))
             except Exception as exc:
-                self.log("! 자동 동기화 오류: " + str(exc))
+                self.log(T("! Auto sync error: ") + str(exc))
 
     def test_credentials(self):
         d = self.cfg.data
         if not self.creds_ok():
-            return {"ok": False, "msg": "클라이언트 ID와 비밀키를 입력해 주세요."}
+            return {"ok": False, "msg": T("Enter the client ID and secret.")}
         try:
             self.factory("www", d["client_id"], d["client_secret"]).token()
-            return {"ok": True, "msg": "연결됐어요. 키가 올바른 것 같아요."}
+            return {"ok": True, "msg": T("Connected. The keys look correct.")}
         except SystemExit as exc:
             return {"ok": False, "msg": str(exc)}
         except Exception as exc:
-            return {"ok": False, "msg": f"확인하지 못했어요(인터넷 연결을 확인하세요): {exc}"}
+            return {"ok": False, "msg": T("Couldn't verify (check your internet connection): {0}", exc)}
 
     def set_tunnel(self, on):
         if on and not self.tunnel:
             kill_stale_tunnel(self.log)
             self.tunnel = cs.start_tunnel(self.port, self.state, log=self.log)
             if not self.tunnel:
-                return {"ok": False, "msg": "cloudflared 가 설치돼 있지 않아요. 설치 후 다시 켜 주세요."}
+                return {"ok": False, "msg": T("cloudflared is not installed. Install it and turn this on again.")}
             remember_tunnel_pid(self.tunnel.pid)
         elif not on and self.tunnel:
             stop_tunnel(self.tunnel)
@@ -733,11 +735,11 @@ class App:
         return {"ok": True}
 
     def check_tunnel(self):
-        """터널 프로그램이 스스로 꺼졌으면 스위치도 끔"""
+        """if the tunnel process exited by itself, turn the switch off"""
         if self.tunnel and self.tunnel.poll() is not None:
             self.tunnel, self.state.public_url = None, None
             remember_tunnel_pid(None)
-            self.log("! 외부 접속가 끊어졌어요. 다시 켜 주세요.")
+            self.log(T("! External access stopped. Turn it on again."))
 
     # --- HTTP
     def _json(self, h, obj, code=200):
@@ -745,9 +747,9 @@ class App:
 
     def handle(self, h, method, path, qs, body):
         host = (h.headers.get("Host") or "").split(":")[0].lower()
-        if host not in ("localhost", "127.0.0.1", "[::1]"):            # DNS rebinding 방지
+        if host not in ("localhost", "127.0.0.1", "[::1]"):            # DNS rebinding protection
             return h._send(403, b"forbidden")
-        if method == "POST" and h.headers.get("X-WB-App") != "1":      # 다른 웹사이트가 몰래 호출하지 못하게
+        if method == "POST" and h.headers.get("X-WB-App") != "1":      # so other websites can't call it behind your back
             return h._send(403, b"forbidden")
         if method == "GET" and path in ("/app", "/app/"):
             with open(os.path.join(BUNDLE, "app", "index.html"), "rb") as fh:
@@ -760,7 +762,7 @@ class App:
             try:
                 data = json.loads(body.decode("utf-8"))
             except ValueError:
-                return self._json(h, {"ok": False, "msg": "잘못된 요청이에요."}, 400)
+                return self._json(h, {"ok": False, "msg": T("Bad request.")}, 400)
         try:
             return self.route(h, method, name, qs, data)
         except Exception as exc:
@@ -798,17 +800,17 @@ class App:
         if name == "wow-dir":
             n = normalize_wow_dir(data.get("path", ""))
             if not n:
-                return self._json(h, {"ok": False, "msg": "그 폴더에서 와우(_retail_) 를 찾지 못했어요. 예: D:/Games/World of Warcraft"})
+                return self._json(h, {"ok": False, "msg": T("No WoW (_retail_) found in that folder. e.g. D:/Games/World of Warcraft")})
             d["wow_dir"] = n; self.cfg.save(); self.refresh_engine()
-            self.log(f"와우 폴더: {n}")
+            self.log(T("WoW folder: {0}", n))
             return self._json(h, {"ok": True})
         if name == "install-addon":
             if not d["wow_dir"]:
-                return self._json(h, {"ok": False, "msg": "먼저 와우 폴더를 지정해 주세요."})
+                return self._json(h, {"ok": False, "msg": T("Choose the WoW folder first.")})
             dst = install_addon(d["wow_dir"])
-            self.log(f"애드온을 설치했어요: {dst}")
+            self.log(T("Add-on installed: {0}", dst))
             self.state.sig = None
-            return self._json(h, {"ok": True, "msg": "설치했어요. 게임에서 /reload 하거나 다시 접속하세요."})
+            return self._json(h, {"ok": True, "msg": T("Installed. /reload in game or log in again.")})
         if name == "test-credentials":
             return self._json(h, self.test_credentials())
         if name == "sync":
@@ -826,16 +828,24 @@ class App:
                 return self._json(h, {"ok": False, "msg": str(exc)})
             return self._json(h, {"ok": True, "on": on})
         if name == "quit":
-            self.log("프로그램을 종료해요")
+            self.log(T("Shutting down"))
             if self.shutdown_cb:
                 threading.Thread(target=self.shutdown_cb, daemon=True).start()
             return self._json(h, {"ok": True})
-        return self._json(h, {"ok": False, "msg": "알 수 없는 요청이에요."}, 404)
+        return self._json(h, {"ok": False, "msg": T("Unknown request.")}, 404)
 
 
 # ---------------------------------------------------------------------------
-# 실행
+# Startup
 # ---------------------------------------------------------------------------
+def restart_command(extra=("--restart",)):
+    """Command line that starts this program again (exe or python companion.py), keeping the original options"""
+    keep = [a for a in sys.argv[1:] if a not in ("--after-update", "--restart", "--minimized")]
+    if FROZEN:
+        return [sys.executable] + keep + list(extra)
+    return [sys.executable, os.path.abspath(__file__)] + keep + list(extra)
+
+
 def already_running(port):
     try:
         with urllib.request.urlopen(f"http://127.0.0.1:{port}/app/api/ping", timeout=1.5) as r:
@@ -845,7 +855,7 @@ def already_running(port):
 
 
 def log_crash():
-    """프로그램이 멈추는 오류가 나면 app.log 에 남겨서 원인을 찾을 수 있게 함"""
+    """Log crashes to app.log so the cause can be found"""
     import traceback
     try:
         with open(os.path.join(appdir(), "app.log"), "a", encoding="utf-8") as fh:
@@ -856,11 +866,12 @@ def log_crash():
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description="Warband Calendar Companion")
-    ap.add_argument("--minimized", action="store_true", help="작게 줄여서 시작 (자동 실행용)")
-    ap.add_argument("--no-gui", action="store_true", help="창 없이 실행 (제어판은 브라우저로)")
+    ap.add_argument("--minimized", action="store_true", help=T("start minimized (for start with Windows)"))
+    ap.add_argument("--no-gui", action="store_true", help=T("run without a window (control panel in the browser)"))
     ap.add_argument("--port", type=int, default=None)
-    ap.add_argument("--config-dir", default=None, help="설정 폴더 (기본: %APPDATA%/WarbandCalendar)")
+    ap.add_argument("--config-dir", default=None, help=T("settings folder (default: %APPDATA%/WarbandCalendar)"))
     ap.add_argument("--after-update", action="store_true", help=argparse.SUPPRESS)
+    ap.add_argument("--restart", action="store_true", help=argparse.SUPPRESS)
     args = ap.parse_args(argv)
     if args.after_update:
         threading.Thread(target=up.cleanup_old, daemon=True).start()
@@ -868,14 +879,15 @@ def main(argv=None):
     folder = args.config_dir or appdir()
     os.makedirs(folder, exist_ok=True)
     cfg = Config(os.path.join(folder, "config.json"))
+    i18n.set_lang(os.environ.get("WBC_LANG") or cfg.data.get("lang"))
     port = args.port or int(cfg.data.get("port", 8765))
     gui = None
     if not args.no_gui:
         try:
             import gui
         except Exception:
-            gui = None                                   # tkinter 가 없으면 브라우저 제어판으로
-    if args.after_update:                                   # 예전 버전이 완전히 꺼질 때까지 잠깐 기다림
+            gui = None                                   # without tkinter, fall back to the browser control panel
+    if args.after_update or args.restart:                   # wait until the old version has fully exited
         for _ in range(50):
             if not already_running(port):
                 break
@@ -883,9 +895,9 @@ def main(argv=None):
     else:
         threading.Thread(target=up.cleanup_old, daemon=True).start()
     if already_running(port):
-        msg = "Warband Calendar 가 이미 실행 중이에요. 작업 표시줄이나 알림 영역을 확인해 주세요."
+        msg = T("Warband Calendar is already running. Check the taskbar or the notification area.")
         print(msg)
-        if gui and not args.minimized:                   # 자동 실행(--minimized) 때는 조용히 끝냄
+        if gui and not args.minimized:                   # exit quietly when started with Windows (--minimized)
             try:
                 import tkinter
                 from tkinter import messagebox
@@ -897,7 +909,7 @@ def main(argv=None):
         elif not args.minimized:
             webbrowser.open(f"http://localhost:{port}/app")
         return
-    if not cfg.data["wow_dir"]:                              # 처음 실행: 와우 폴더 자동 탐지
+    if not cfg.data["wow_dir"]:                              # first run: find the WoW folder automatically
         found = detect_wow()
         if found:
             cfg.data["wow_dir"] = found[0]; cfg.save()
@@ -909,7 +921,7 @@ def main(argv=None):
     threading.Thread(target=app.auto_loop, daemon=True).start()
     threading.Thread(target=app.update_loop, daemon=True).start()
     if args.after_update:
-        app.log(f"새 버전({VERSION})으로 업데이트했어요.")
+        app.log(T("Updated to version {0}.", VERSION))
 
     def stop_all():
         app.stop.set()
@@ -924,8 +936,8 @@ def main(argv=None):
         gui.run(app, cfg, stop_all, minimized=args.minimized)
         return
     print(f"== Warband Calendar Companion {VERSION} ==")
-    print(f"제어판: http://localhost:{port}/app")
-    print("이 창을 닫으면 프로그램이 종료돼요. (제어판의 '종료' 버튼도 같아요)")
+    print(T("Control panel: http://localhost:{0}/app", port))
+    print(T("Closing this window quits the program. (Same as 'Quit' in the control panel.)"))
     if not args.minimized:
         threading.Timer(0.8, lambda: webbrowser.open(f"http://localhost:{port}/app")).start()
     try:
@@ -947,7 +959,7 @@ if __name__ == "__main__":
             import tkinter
             from tkinter import messagebox
             r = tkinter.Tk(); r.withdraw()
-            messagebox.showerror("Warband Calendar", "프로그램에 오류가 생겼어요.\n자세한 내용은 다음 파일에 기록했어요:\n" + os.path.join(appdir(), "app.log"))
+            messagebox.showerror("Warband Calendar", T("The program ran into an error.\nDetails were written to:\n") + os.path.join(appdir(), "app.log"))
         except Exception:
             pass
         raise

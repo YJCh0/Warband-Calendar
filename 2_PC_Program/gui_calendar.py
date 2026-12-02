@@ -1,41 +1,42 @@
-"""PC 프로그램의 '달력' 화면 — 애드온이 저장한 일정을 게임 밖에서 보기
+"""The PC program's 'Calendar' page — the add-on's saved events, outside the game
 
-폰 화면과 같은 데이터(calendar_server.build_calendar)를 씁니다.
-왼쪽: 월 달력(칸마다 시간·제목, 왼쪽 띠 = 난이도, 글자 색 = 내 응답)
-오른쪽: 고른 날 / 다가오는 일정 카드 → 누르면 세부 정보(내 캐릭터, 공대 인원, 역할별 명단, 빠진 직업)
+Uses the same data as the mobile page (calendar_server.build_calendar).
+Left: month grid (time · title per cell, stripe = difficulty, text color = my response)
+Right: selected day / upcoming cards → click for details (my characters, raid size, roster by role, missing classes)
 """
 import calendar as pycal
 import json
 import time
 import tkinter as tk
 from datetime import date, datetime
+from i18n import T, month_title
 
 BG, PANEL, CARD, BORDER = "#0b0d14", "#11141f", "#1a2036", "#2a3150"
 CARD2, CARD3, HOVER = "#151a2c", "#1f2540", "#232b4a"
-ROWBG, ROWHOVER = "#1a1a26", "#24243a"   # 게임 패널 카드와 같은 바탕
+ROWBG, ROWHOVER = "#1a1a26", "#24243a"   # same background as the in-game panel cards
 FG, MUTED, DIM, ACC = "#e8ecf7", "#8a93ad", "#5d6582", "#7c8cff"
 GOLD = "#ffd100"
-# 색은 게임 애드온(WarbandCalendar.lua)과 같은 값을 씁니다
-DIFF = {"mythic": ("신화", "#ff8000"), "heroic": ("영웅", "#a336ed"), "normal": ("일반", "#0070de")}
+# colors match the add-on (WarbandCalendar.lua)
+DIFF = {"mythic": (T("Mythic"), "#ff8000"), "heroic": (T("Heroic"), "#a336ed"), "normal": (T("Normal"), "#0070de")}
 UNKNOWN = "#595a6b"
 KINDC = {"accept": "#6fdc8c", "tentative": "#f5a855", "decline": "#f07272", "pending": "#c9cdd8"}
-PENDING_NAME = "#8f93a3"     # 응답 안 한 내 캐릭터 이름
+PENDING_NAME = "#8f93a3"     # names of my characters that haven't replied
 TIME_FG, SOFT = "#d0d0d8", "#b0b0b8"
-TAGC = {"잠김": "#ffd100", "겹침": "#ff9f1a", "메모": "#66ccff", "난이도 확인": "#ff9f1a"}
-KINDN = {"accept": "수락", "tentative": "미정", "pending": "응답 없음", "decline": "거절"}
-STATUS = ["초대됨", "수락", "거절", "확정", "불참", "대기", "신청", "미신청", "미정"]
+TAGC = {T("Locked"): "#ffd100", T("Overlap"): "#ff9f1a", T("Note"): "#66ccff", T("Check difficulty"): "#ff9f1a"}
+KINDN = {"accept": T("Accepted"), "tentative": T("Tentative"), "pending": T("No reply"), "decline": T("Declined")}
+STATUS = [T("Invited"), T("Accepted"), T("Declined"), T("Confirmed"), T("Out"), T("Standby"), T("Signed up"), T("Not signed up"), T("Tentative")]
 PRIORITY = {1: 1, 3: 1, 6: 1, 8: 2, 5: 3, 0: 4, 7: 4, 2: 5, 4: 5}
 RANK = {"decline": 0, "pending": 1, "tentative": 2, "accept": 3}
 CHAR_ORDER = {"accept": 0, "tentative": 1, "pending": 2, "decline": 3}
-ROLE = {"T": ("탱커", "#4da6ff"), "H": ("힐러", "#4dff6e"), "D": ("딜러", "#ff5555")}
+ROLE = {"T": (T("Tank"), "#4da6ff"), "H": (T("Healer"), "#4dff6e"), "D": (T("DPS"), "#ff5555")}
 CLASS_COLOR = {"WARRIOR": "#C79C6E", "PALADIN": "#F58CBA", "HUNTER": "#ABD473", "ROGUE": "#FFF569", "PRIEST": "#FFFFFF",
                "DEATHKNIGHT": "#C41F3B", "SHAMAN": "#0070DE", "MAGE": "#40C7EB", "WARLOCK": "#8788EE", "MONK": "#00FF96",
                "DRUID": "#FF7D0A", "DEMONHUNTER": "#A330C9", "EVOKER": "#33937F"}
-CLASS_KO = {"WARRIOR": "전사", "PALADIN": "성기사", "HUNTER": "사냥꾼", "ROGUE": "도적", "PRIEST": "사제",
-            "DEATHKNIGHT": "죽음의 기사", "SHAMAN": "주술사", "MAGE": "마법사", "WARLOCK": "흑마법사", "MONK": "수도사",
-            "DRUID": "드루이드", "DEMONHUNTER": "악마 사냥꾼", "EVOKER": "기원사"}
-ETYPE = {0: "공격대", 1: "던전", 2: "PvP", 3: "모임", 4: "기타"}
-WD = "일월화수목금토"
+CLASS_KO = {"WARRIOR": T("Warrior"), "PALADIN": T("Paladin"), "HUNTER": T("Hunter"), "ROGUE": T("Rogue"), "PRIEST": T("Priest"),
+            "DEATHKNIGHT": T("Death Knight"), "SHAMAN": T("Shaman"), "MAGE": T("Mage"), "WARLOCK": T("Warlock"), "MONK": T("Monk"),
+            "DRUID": T("Druid"), "DEMONHUNTER": T("Demon Hunter"), "EVOKER": T("Evoker")}
+ETYPE = {0: T("Raid"), 1: T("Dungeon"), 2: "PvP", 3: T("Meeting"), 4: T("Other")}
+WD = T("Sun Mon Tue Wed Thu Fri Sat").split()
 
 
 def kind_of(s):
@@ -61,20 +62,20 @@ def ev_dt(ev):
 
 
 def wd_of(dt):
-    return (dt.weekday() + 1) % 7          # 일요일 = 0
+    return (dt.weekday() + 1) % 7          # Sunday = 0
 
 
 def rel_time(ev):
     mins = round((ev_dt(ev) - datetime.now()).total_seconds() / 60)
     if -240 < mins <= 0:
-        return "진행 중", KINDC["accept"]
+        return T("In progress"), KINDC["accept"]
     if mins <= 0:
-        return "지남", DIM
+        return T("Past"), DIM
     if mins < 60:
-        return f"{mins}분 후", KINDC["tentative"]
+        return T("in {0} min", mins), KINDC["tentative"]
     if mins < 1440:
-        return f"{mins // 60}시간 후", FG
-    return f"{mins // 1440}일 후", MUTED
+        return T("in {0}h", mins // 60), FG
+    return T("in {0}d", mins // 1440), MUTED
 
 
 def status_name(s):
@@ -88,7 +89,7 @@ def shorten(text, n):
 
 
 def blend(hex_color, bg=CARD3, a=0.28):
-    """난이도 색을 어두운 바탕에 섞은 색 (칸 안 일정 바탕)"""
+    """difficulty color blended into the dark background (event pill background)"""
     def rgb(h):
         h = h.lstrip("#")
         return [int(h[i:i + 2], 16) for i in (0, 2, 4)]
@@ -97,7 +98,7 @@ def blend(hex_color, bg=CARD3, a=0.28):
 
 
 class Scroll(tk.Frame):
-    """세로 스크롤 영역. 마우스가 이 영역(안의 카드 포함) 위에 있으면 휠로 스크롤"""
+    """Vertical scroll area. Scrolls with the wheel while the mouse is over it (cards included)"""
 
     def __init__(self, parent, bg):
         super().__init__(parent, bg=bg)
@@ -131,7 +132,7 @@ class Scroll(tk.Frame):
         if not self.winfo_ismapped() or not self._inside(e):
             return
         if self.inner.winfo_height() <= self.canvas.winfo_height():
-            return                                   # 내용이 다 보이면 굴릴 필요 없음
+            return                                   # no scrolling when everything fits
         if step is None:
             step = -1 if e.delta > 0 else 1
             step *= max(1, abs(int(e.delta)) // 120) * 2
@@ -144,7 +145,7 @@ class Scroll(tk.Frame):
 
 
 class CalendarPage:
-    """MainWindow 에 붙는 '달력' 화면"""
+    """The 'Calendar' page inside MainWindow"""
 
     def __init__(self, win, page):
         self.win, self.page = win, page
@@ -153,7 +154,7 @@ class CalendarPage:
         self.year, self.month, self.sel = t.year, t.month, t.isoformat()
         self.char, self.need_only, self.detail_key = "", False, None
         self.roster_filter = "all"
-        self._char_keys = {"모든 캐릭터": ""}
+        self._char_keys = {T("All characters"): ""}
         self._resize_job, self._last_w = None, 0
         self._build()
 
@@ -163,12 +164,12 @@ class CalendarPage:
     def L(self, parent, text="", size=10, fg=FG, bold=False, bg=None, **kw):
         return tk.Label(parent, text=text, font=self.F(size, bold), fg=fg, bg=bg or parent["bg"], anchor="w", justify="left", **kw)
 
-    # ------------------------------------------------------------------ 뼈대
+    # ------------------------------------------------------------------ skeleton
     def _build(self):
         page = self.page
         top = tk.Frame(page, bg=BG)
         top.pack(fill="x")
-        self.L(top, "달력", 20, FG, True).pack(side="left")
+        self.L(top, T("Calendar"), 20, FG, True).pack(side="left")
         self.chips = tk.Frame(top, bg=BG)
         self.chips.pack(side="left", padx=(14, 0), pady=(6, 0))
 
@@ -178,16 +179,16 @@ class CalendarPage:
         self.title = self.L(bar, "", 15, FG, True)
         self.title.pack(side="left", padx=12)
         self._btn(bar, "›", lambda: self.shift(1), w=3).pack(side="left")
-        self._btn(bar, "오늘", self.go_today, w=5).pack(side="left", padx=(10, 0))
-        self.need_btn = self._btn(bar, "응답 필요만", self.toggle_need, w=11)
+        self._btn(bar, T("Today"), self.go_today, w=5).pack(side="left", padx=(10, 0))
+        self.need_btn = self._btn(bar, T("Unanswered"), self.toggle_need, w=11)
         self.need_btn.pack(side="right")
-        self.char_var = tk.StringVar(value="모든 캐릭터")
-        self.char_menu = tk.OptionMenu(bar, self.char_var, "모든 캐릭터")
+        self.char_var = tk.StringVar(value=T("All characters"))
+        self.char_menu = tk.OptionMenu(bar, self.char_var, T("All characters"))
         self.char_menu.config(font=self.F(10), bg=CARD, fg=FG, activebackground=HOVER, activeforeground=FG, relief="flat",
                               bd=0, highlightthickness=1, highlightbackground=BORDER, width=14, indicatoron=False, cursor="hand2")
         self.char_menu["menu"].config(font=self.F(10), bg=CARD, fg=FG, activebackground="#2b3358", bd=0)
         self.char_menu.pack(side="right", padx=(0, 8))
-        self.L(bar, "캐릭터", 9, MUTED).pack(side="right", padx=(0, 6))
+        self.L(bar, T("Character"), 9, MUTED).pack(side="right", padx=(0, 6))
 
         body = tk.Frame(page, bg=BG)
         body.pack(fill="both", expand=True)
@@ -195,7 +196,7 @@ class CalendarPage:
         body.columnconfigure(1, weight=2, uniform="c")
         body.rowconfigure(0, weight=1)
 
-        # 왼쪽: 월 달력
+        # left: month grid
         left = tk.Frame(body, bg=BG)
         left.grid(row=0, column=0, sticky="nsew", padx=(0, 14))
         head = tk.Frame(left, bg=BG)
@@ -226,13 +227,13 @@ class CalendarPage:
         for name, col in DIFF.values():
             tk.Label(leg, text="■", font=self.F(9), bg=BG, fg=col).pack(side="left")
             self.L(leg, name + "   ", 9, MUTED).pack(side="left")
-        self.L(leg, "│  글자 색 = 내 응답  ", 9, DIM).pack(side="left")
+        self.L(leg, T("│  text color = my response  "), 9, DIM).pack(side="left")
         for k in ("accept", "tentative", "decline"):
             self.L(leg, KINDN[k] + "  ", 9, KINDC[k]).pack(side="left")
         tk.Label(leg, text="│  ●", font=self.F(9), bg=BG, fg=KINDC["tentative"]).pack(side="left")
-        self.L(leg, " 응답 필요", 9, MUTED).pack(side="left")
+        self.L(leg, T(" needs reply"), 9, MUTED).pack(side="left")
 
-        # 오른쪽: 카드 목록 / 세부
+        # right: card list / details
         right = tk.Frame(body, bg=BORDER)
         right.grid(row=0, column=1, sticky="nsew")
         self.side = tk.Frame(right, bg=PANEL)
@@ -270,9 +271,9 @@ class CalendarPage:
         if not first:
             self._side_job = self.win.root.after(150, self.render_side)
 
-    # ------------------------------------------------------------------ 데이터
+    # ------------------------------------------------------------------ data
     def load(self):
-        """폰 화면과 같은 데이터를 읽음 (바뀌었을 때만 다시 그림)"""
+        """Read the same data as the mobile page (redraw only when it changed)"""
         try:
             payload = self.win.app.state.calendar_json()
             self.error = None
@@ -293,8 +294,8 @@ class CalendarPage:
         menu = self.char_menu["menu"]
         menu.delete(0, "end")
         chars = sorted((self.data or {}).get("chars", []), key=lambda c: str(c.get("name")))
-        self._char_keys = {"모든 캐릭터": ""}
-        menu.add_command(label="모든 캐릭터", command=lambda: self.pick_char("모든 캐릭터"))
+        self._char_keys = {T("All characters"): ""}
+        menu.add_command(label=T("All characters"), command=lambda: self.pick_char(T("All characters")))
         for c in chars:
             label = c.get("name") or c.get("key")
             if label in self._char_keys:
@@ -303,7 +304,7 @@ class CalendarPage:
             menu.add_command(label=label, command=lambda l=label: self.pick_char(l))
         if self.char and self.char not in self._char_keys.values():
             self.char = ""
-            self.char_var.set("모든 캐릭터")
+            self.char_var.set(T("All characters"))
 
     def pick_char(self, label):
         self.char_var.set(label)
@@ -332,7 +333,7 @@ class CalendarPage:
             out.append(ev)
         return sorted(out, key=ev_dt)
 
-    # ------------------------------------------------------------------ 조작
+    # ------------------------------------------------------------------ interaction
     def shift(self, d):
         m = self.month + d
         self.year += (m - 1) // 12
@@ -360,7 +361,7 @@ class CalendarPage:
         self.sel, self.detail_key, self.roster_filter = dk, key, "all"
         self.render()
 
-    # ------------------------------------------------------------------ 위쪽
+    # ------------------------------------------------------------------ top bar
     def render_top(self):
         for w in self.chips.winfo_children():
             w.destroy()
@@ -375,20 +376,20 @@ class CalendarPage:
 
         d = self.data
         if not d:
-            chip(self.error or "불러오는 중…", KINDC["tentative"] if self.error else MUTED)
+            chip(self.error or T("Loading…"), KINDC["tentative"] if self.error else MUTED)
         else:
             upd = max([c.get("updated") or 0 for c in d.get("chars", [])] + [0])
-            chip("게임 데이터 " + (time.strftime("%m/%d %H:%M", time.localtime(upd)) if upd else "알 수 없음") + " 기준")
-            chip(f"캐릭터 {len(d.get('chars', []))}명")
+            chip(T("Game data as of {0}", time.strftime("%m/%d %H:%M", time.localtime(upd)) if upd else T("unknown")))
+            chip(T("{0} characters", len(d.get('chars', []))))
             need = sum(1 for ev in d.get("events", []) if self.needs(ev))
             if need:
-                chip(f"응답 필요 {need}건", "#1a1206", KINDC["tentative"], self.toggle_need)
-        self.title.config(text=f"{self.year}년 {self.month}월")
+                chip(T("{0} need a reply", need), "#1a1206", KINDC["tentative"], self.toggle_need)
+        self.title.config(text=month_title(self.year, self.month))
         self.need_btn.config(bg="#3a2a0e" if self.need_only else CARD, fg=KINDC["tentative"] if self.need_only else FG,
                              highlightbackground=KINDC["tentative"] if self.need_only else BORDER)
         self.char_menu.config(highlightbackground=ACC if self.char else BORDER, fg=GOLD if self.char else FG)
 
-    # ------------------------------------------------------------------ 월 달력
+    # ------------------------------------------------------------------ month grid
     def render(self):
         self.render_top()
         self.render_grid()
@@ -404,7 +405,7 @@ class CalendarPage:
         ndays = pycal.monthrange(self.year, self.month)[1]
         weeks = (first_wd + ndays + 6) // 7
         cw = max(60, (self.grid.winfo_width() or 600) // 7)
-        nchar = max(2, (cw - 50) // 9)                  # 칸 너비에 맞춘 제목 글자 수
+        nchar = max(2, (cw - 50) // 9)                  # title length that fits the cell width
         for r in range(6):
             self.grid.rowconfigure(r, weight=1 if r < weeks else 0, uniform="r" if r < weeks else "")
         for i, cell in enumerate(self.cells):
@@ -449,7 +450,7 @@ class CalendarPage:
                 tk.Frame(pill, bg=col if not past else DIM, width=3).pack(side="left", fill="y")
                 txt = tk.Frame(pill, bg=pill["bg"])
                 txt.pack(side="left", fill="x", expand=True)
-                # 게임 칸과 같은 두 줄: 시간·제목(내 응답 색) / 수락한 내 캐릭터(직업 색, 없으면 회색 '미수락')
+                # two lines like the in-game cell: time·title (my response color) / my accepted character (class color, gray 'Not accepted' otherwise)
                 lab = tk.Label(txt, text=f"{int(ev['hour']):02d}:{int(ev['minute']):02d} {shorten(ev['title'], nchar)}",
                                anchor="w", font=self.F(8, True), bg=pill["bg"], fg=DIM if past else KINDC[k], padx=4, pady=0)
                 lab.pack(fill="x")
@@ -458,19 +459,19 @@ class CalendarPage:
                     who = shorten(acc[0].get("name") or "?", max(3, nchar + 2)) + (f" +{len(acc) - 1}" if len(acc) > 1 else "")
                     wfg = DIM if past else CLASS_COLOR.get(acc[0].get("class"), FG)
                 else:
-                    who, wfg = "미수락", PENDING_NAME if not past else DIM
+                    who, wfg = T("Not accepted"), PENDING_NAME if not past else DIM
                 lab2 = tk.Label(txt, text=who, anchor="w", font=self.F(8), bg=pill["bg"], fg=wfg, padx=4, pady=0)
                 lab2.pack(fill="x")
                 for w in (pill, txt, lab, lab2):
                     w.bind("<Button-1>", lambda e, key=ev["key"], d_=dk: self._click_ev(d_, key))
             if len(day_evs) > len(show):
-                more = tk.Label(cell["box"], text=f"+{len(day_evs) - len(show)}개 더", font=self.F(8), bg=bg, fg=MUTED, anchor="w")
+                more = tk.Label(cell["box"], text=T("+{0} more", len(day_evs) - len(show)), font=self.F(8), bg=bg, fg=MUTED, anchor="w")
                 more.pack(fill="x", padx=2)
                 more.bind("<Button-1>", lambda e, d_=dk: self.pick_day(d_))
             for w in (fr, cell["num"], cell["box"], cell["nrow"], cell["dot"]):
                 w.bind("<Button-1>", lambda e, d_=dk: self.pick_day(d_))
 
-    # ------------------------------------------------------------------ 오른쪽
+    # ------------------------------------------------------------------ right side
     def _clear_actions(self):
         for w in self.actions.winfo_children():
             w.destroy()
@@ -480,8 +481,8 @@ class CalendarPage:
         self._clear_actions()
         box = self.scroll.inner
         if not self.data:
-            self.L(box, "달력 정보를 아직 읽지 못했어요", 13, FG, True).pack(fill="x", pady=(4, 6))
-            self.L(box, self.error or "게임에서 애드온을 켜고 한 번 접속/로그아웃하면 일정이 저장돼요.", 10, MUTED,
+            self.L(box, T("No calendar data yet"), 13, FG, True).pack(fill="x", pady=(4, 6))
+            self.L(box, self.error or T("Enable the add-on in game and log in/out once to save your events."), 10, MUTED,
                    wraplength=360).pack(fill="x")
             return
         ev = next((e for e in self.data.get("events", []) if e["key"] == self.detail_key), None) if self.detail_key else None
@@ -501,29 +502,29 @@ class CalendarPage:
     def _lists(self, box):
         dk = self.sel
         y, m, d = (int(x) for x in dk.split("-"))
-        lab = "오늘" if dk == date.today().isoformat() else ""
+        lab = T("Today") if dk == date.today().isoformat() else ""
         head = tk.Frame(box, bg=PANEL)
         head.pack(fill="x", pady=(0, 8))
-        self.L(head, f"{m}월 {d}일 ({WD[wd_of(datetime(y, m, d))]})", 15, FG, True).pack(side="left")
+        self.L(head, T("{2} {0}/{1}", m, d, WD[wd_of(datetime(y, m, d))]), 15, FG, True).pack(side="left")
         if lab:
             tk.Label(head, text=lab, font=self.F(9, True), bg="#2b3358", fg=GOLD, padx=8, pady=1).pack(side="left", padx=8, pady=(3, 0))
         evs = [e for e in self.events() if e["date"] == dk]
         if not evs:
-            self.L(box, "이 날은 일정이 없어요", 10, MUTED).pack(fill="x", pady=(0, 4))
+            self.L(box, T("No events on this day"), 10, MUTED).pack(fill="x", pady=(0, 4))
         for ev in evs:
             self._card(box, ev, False)
         now = datetime.now()
         up = [e for e in self.events() if ev_dt(e) > now and e["date"] != dk][:10]
         if up:
-            self._section(box, "다가오는 일정", f"{len(up)}개")
+            self._section(box, T("Upcoming"), T("{0} events", len(up)))
             for ev in up:
                 self._card(box, ev, True)
 
     def _card(self, parent, ev, show_date):
-        """게임 오른쪽 패널의 카드와 같은 배치
-        [난이도 띠] [날짜/요일] 21:00  제목(내 응답 색)              잠김 겹침 메모
-                               신화   공대 수락 8/20                     2일 후
-                               수도잠탱이(확정) 기사잠탱이(초대됨) ...
+        """Same layout as the cards in the in-game right panel
+        [difficulty stripe] [date/weekday] 21:00  title (my response color)    Locked Overlap Note
+                               Mythic   Raid accepted 8/20                 in 2d
+                               Monktank(Confirmed) Paltank(Invited) ...
         """
         name, col = DIFF.get(ev.get("diff"), (None, UNKNOWN))
         k = self.my_kind(ev)
@@ -548,13 +549,13 @@ class CalendarPage:
         body.pack(side="left", fill="both", expand=True, padx=(8 if show_date else 10, 10), pady=(6, 7))
         widgets.append(body)
         sw = self.side.winfo_width()
-        if sw < 200:                                     # 아직 화면에 배치되기 전
+        if sw < 200:                                     # not laid out yet
             sw = 420
-        # 첫 줄: 시간 · 제목 / 오른쪽 표시
+        # line 1: time · title / marks on the right
         r1 = tk.Frame(body, bg=ROWBG)
         r1.pack(fill="x")
         widgets.append(r1)
-        tags = [t for t, on in (("잠김", ev.get("locked")), ("겹침", ev.get("overlap")), ("메모", ev.get("memo"))) if on]
+        tags = [t for t, on in ((T("Locked"), ev.get("locked")), (T("Overlap"), ev.get("overlap")), (T("Note"), ev.get("memo"))) if on]
         for t in reversed(tags):
             lt = tk.Label(r1, text=t, font=self.F(8, True), bg=ROWBG, fg=TAGC[t])
             lt.pack(side="right", padx=(6, 0))
@@ -565,7 +566,7 @@ class CalendarPage:
         t2 = tk.Label(r1, text=shorten(ev["title"], max(4, room // 13)), font=self.F(10, True), bg=ROWBG, fg=KINDC[k], anchor="w")
         t2.pack(side="left", padx=(8, 0), fill="x", expand=True)
         widgets += [t1, t2]
-        # 둘째 줄: 난이도(색 글자) · 공대 수락 / 남은 시간
+        # line 2: difficulty (colored) · raid accepted / time left
         r2 = tk.Frame(body, bg=ROWBG)
         r2.pack(fill="x", pady=(2, 0))
         widgets.append(r2)
@@ -581,13 +582,13 @@ class CalendarPage:
         if roster is not None:
             cnt = sum(1 for p in roster if kind_of(p.get("s")) == "accept")
             tgt = ev.get("target")
-            l1 = tk.Label(r2, text="공대 수락", font=self.F(9), bg=ROWBG, fg=SOFT)
+            l1 = tk.Label(r2, text=T("Raid accepted"), font=self.F(9), bg=ROWBG, fg=SOFT)
             l1.pack(side="left")
-            l2 = tk.Label(r2, text=f"{cnt}/{tgt}" if tgt else f"{cnt}명", font=self.F(9, True), bg=ROWBG,
+            l2 = tk.Label(r2, text=f"{cnt}/{tgt}" if tgt else T("{0} players", cnt), font=self.F(9, True), bg=ROWBG,
                           fg=(KINDC["accept"] if cnt >= tgt else KINDC["tentative"]) if tgt else FG)
             l2.pack(side="left", padx=(4, 0))
             widgets += [l1, l2]
-        # 셋째 줄: 내 캐릭터(상태) — 수락한 캐릭터 먼저
+        # line 3: my characters (status) — accepted first
         mine = sorted(enumerate(self.mine(ev)), key=lambda ic: (CHAR_ORDER[kind_of(ic[1].get("status"))], ic[0]))
         if mine:
             g = tk.Frame(body, bg=ROWBG)
@@ -626,10 +627,10 @@ class CalendarPage:
         for w in widgets:
             w.bind("<Button-1>", lambda e, key=ev["key"]: self.open_event(key))
 
-    # ------------------------------------------------------------------ 세부
+    # ------------------------------------------------------------------ details
     def _detail(self, box, ev):
         name, col = DIFF.get(ev.get("diff"), (None, UNKNOWN))
-        back = tk.Label(box, text="‹  목록으로", font=self.F(10), bg=PANEL, fg=ACC, cursor="hand2")
+        back = tk.Label(box, text=T("‹  Back to list"), font=self.F(10), bg=PANEL, fg=ACC, cursor="hand2")
         back.pack(anchor="w")
         back.bind("<Button-1>", lambda e: (setattr(self, "detail_key", None), self.render_side()))
         tk.Frame(box, bg=col, height=3).pack(fill="x", pady=(8, 10), padx=(0, 6))
@@ -640,9 +641,9 @@ class CalendarPage:
             tk.Label(r, text=name, font=self.F(9, True), bg=col, fg="#fff", padx=8, pady=1).pack(side="left", padx=(0, 8))
         dt = ev_dt(ev)
         rel, relc = rel_time(ev)
-        self.L(r, f"{dt.month}월 {dt.day}일 ({WD[wd_of(dt)]}) {dt:%H:%M}", 10, FG).pack(side="left")
+        self.L(r, T("{2} {0}/{1} {3:%H:%M}", dt.month, dt.day, WD[wd_of(dt)], dt), 10, FG).pack(side="left")
         self.L(r, "  ·  " + rel, 10, relc).pack(side="left")
-        for text, fg, on in (("잠김", GOLD, ev.get("locked")), ("겹침", KINDC["tentative"], ev.get("overlap"))):
+        for text, fg, on in ((T("Locked"), GOLD, ev.get("locked")), (T("Overlap"), KINDC["tentative"], ev.get("overlap"))):
             if on:
                 tk.Label(r, text=text, font=self.F(8, True), bg=PANEL, fg=fg, padx=5,
                          highlightthickness=1, highlightbackground=fg).pack(side="left", padx=(8, 0))
@@ -650,16 +651,16 @@ class CalendarPage:
         info.pack(fill="x", pady=(8, 0))
         rows = []
         if ev.get("label"):
-            rows.append(("장소", f"{ETYPE.get(ev.get('etype'), '')} · {ev['label']}"))
+            rows.append((T("Location"), f"{ETYPE.get(ev.get('etype'), '')} · {ev['label']}"))
         if ev.get("creator"):
-            rows.append(("만든 캐릭터", ev["creator"]))
+            rows.append((T("Created by"), ev["creator"]))
         for i, (k, v) in enumerate(rows):
             self.L(info, k, 9, MUTED).grid(row=i, column=0, sticky="w", padx=(0, 12), pady=1)
             self.L(info, v, 10, FG).grid(row=i, column=1, sticky="w", pady=1)
 
-        # 내 캐릭터
+        # my characters
         mine = sorted(enumerate(ev["mine"]), key=lambda ic: (CHAR_ORDER[kind_of(ic[1].get("status"))], ic[0]))
-        self._section(box, "내 캐릭터", f"{len(mine)}명")
+        self._section(box, T("My characters"), T("{0} chars", len(mine)))
         g = tk.Frame(box, bg=PANEL)
         g.pack(fill="x")
         g.columnconfigure(0, weight=1, uniform="m")
@@ -672,7 +673,7 @@ class CalendarPage:
                      fg=PENDING_NAME if kk == "pending" else CLASS_COLOR.get(c.get("class"), FG)).pack(side="left")
             tk.Label(cf, text=status_name(c.get("status")), font=self.F(9), bg=CARD, fg=KINDC[kk]).pack(side="right")
 
-        for title, text in (("초청 메모", ev.get("desc")), ("내 개인 메모", ev.get("memo"))):
+        for title, text in ((T("Description"), ev.get("desc")), (T("My private note"), ev.get("memo"))):
             if text:
                 self._section(box, title)
                 tk.Label(box, text=text, font=self.F(10), bg=CARD, fg=FG, anchor="w", justify="left",
@@ -680,14 +681,14 @@ class CalendarPage:
 
         roster = ev.get("roster")
         if roster is None:
-            self._section(box, "공대")
-            self.L(box, "참가자 정보가 아직 저장되지 않았어요.\n게임에서 이 일정을 한 번 열어 보면 저장돼요.", 10, MUTED).pack(fill="x")
+            self._section(box, T("Raid roster"))
+            self.L(box, T("No invitee data saved yet.\nOpen this event once in game to save it."), 10, MUTED).pack(fill="x")
             return
         cnt = {k: 0 for k in KINDC}
         for p in roster:
             cnt[kind_of(p.get("s"))] += 1
-        self._section(box, "공대", f"{len(roster)}명 초대")
-        # 숫자 상자 4개 (누르면 그 상태만)
+        self._section(box, T("Raid roster"), T("{0} invited", len(roster)))
+        # 4 count boxes (click to show only that status)
         stats = tk.Frame(box, bg=PANEL)
         stats.pack(fill="x", padx=(0, 6))
         for i, k in enumerate(("accept", "tentative", "pending", "decline")):
@@ -702,7 +703,7 @@ class CalendarPage:
             kl.pack(pady=(0, 5))
             for w in (sb, v, kl):
                 w.bind("<Button-1>", lambda e, kk=k: self._set_filter(kk))
-        # 비율 막대
+        # ratio bar
         cv = tk.Canvas(box, height=6, bg=CARD3, highlightthickness=0)
         cv.pack(fill="x", pady=(8, 4), padx=(0, 6))
         total = max(1, len(roster))
@@ -721,30 +722,30 @@ class CalendarPage:
         line.pack(fill="x", pady=(4, 0))
         if ev.get("target"):
             short = ev["target"] - cnt["accept"]
-            txt = "인원 충족" if short == 0 else (f"{short}명 부족" if short > 0 else f"{-short}명 초과")
+            txt = T("Full") if short == 0 else (T("{0} short", short) if short > 0 else T("{0} over", -short))
             fg = KINDC["accept"] if short == 0 else KINDC["decline"] if short > 0 else KINDC["tentative"]
-            self.L(line, f"목표 {ev['target']}명  ", 10, FG, True).pack(side="left")
+            self.L(line, T("Target {0}  ", ev['target']), 10, FG, True).pack(side="left")
             tk.Label(line, text=txt, font=self.F(9, True), bg=PANEL, fg=fg).pack(side="left")
         scored = [p["score"] for p in roster if kind_of(p.get("s")) == "accept" and p.get("score") is not None]
         if ev.get("diff"):
             avg = sum(scored) / len(scored) if scored else None
-            self.L(line, f"{len(scored)}/{cnt['accept']}명", 9, MUTED).pack(side="right")
+            self.L(line, T("{0}/{1}", len(scored), cnt['accept']), 9, MUTED).pack(side="right")
             tk.Label(line, text=f"{avg:.1f}" if avg is not None else "-", font=self.F(11, True), bg=PANEL,
                      fg=parse_color(avg) if avg is not None else DIM).pack(side="right", padx=(0, 6))
-            self.L(line, f"{name} 평균 로그 ", 9, MUTED).pack(side="right")
+            self.L(line, T("{0} avg log ", name), 9, MUTED).pack(side="right")
         if ev.get("logBasis"):
-            self.L(box, f"로그 기준: {ev['logBasis']} {name or ''}" + ("  (수동 지정)" if ev.get("logManual") else ""), 9, DIM).pack(fill="x", pady=(2, 0))
+            self.L(box, T("Log basis: {0} {1}", ev['logBasis'], name or '') + (T("  (manual)") if ev.get("logManual") else ""), 9, DIM).pack(fill="x", pady=(2, 0))
         if ev.get("diffWarn"):
             self.L(box, "! " + ev["diffWarn"], 9, KINDC["tentative"], wraplength=360).pack(fill="x", pady=(2, 0))
 
-        # 역할별 명단
+        # roster by role
         order = sorted(roster, key=lambda p: (PRIORITY.get(p.get("s"), 9), -(p.get("score") or 0), str(p.get("n"))))
         if self.roster_filter != "all":
             order = [p for p in order if kind_of(p.get("s")) == self.roster_filter]
-            fr = tk.Label(box, text=f"{KINDN[self.roster_filter]}만 보는 중 · 전체 보기", font=self.F(9), bg=PANEL, fg=ACC, cursor="hand2")
+            fr = tk.Label(box, text=T("Showing {0} only · show all", KINDN[self.roster_filter]), font=self.F(9), bg=PANEL, fg=ACC, cursor="hand2")
             fr.pack(anchor="w", pady=(8, 0))
             fr.bind("<Button-1>", lambda e: self._set_filter("all"))
-        for code, (label, rc) in list(ROLE.items()) + [("?", ("역할 모름", MUTED))]:
+        for code, (label, rc) in list(ROLE.items()) + [("?", (T("Unknown role"), MUTED))]:
             ps = [p for p in order if (p.get("role") if p.get("role") in ROLE else "?") == code]
             if not ps:
                 continue
@@ -757,12 +758,12 @@ class CalendarPage:
             gh = tk.Frame(gi, bg=CARD3)
             gh.pack(fill="x")
             tk.Label(gh, text=label, font=self.F(10, True), bg=CARD3, fg=rc, padx=10, pady=4).pack(side="left")
-            tk.Label(gh, text=f"{len(acc)}명 수락" + (f" / {len(ps)}명" if len(ps) > len(acc) else ""),
+            tk.Label(gh, text=T("{0} accepted", len(acc)) + (T(" / {0}", len(ps)) if len(ps) > len(acc) else ""),
                      font=self.F(9), bg=CARD3, fg=MUTED).pack(side="left")
             if sc:
                 a = sum(sc) / len(sc)
                 tk.Label(gh, text=f"{a:.1f}", font=self.F(10, True), bg=CARD3, fg=parse_color(a), padx=10).pack(side="right")
-                tk.Label(gh, text="평균", font=self.F(8), bg=CARD3, fg=MUTED).pack(side="right")
+                tk.Label(gh, text=T("avg"), font=self.F(8), bg=CARD3, fg=MUTED).pack(side="right")
             tbl = tk.Frame(gi, bg=CARD)
             tbl.pack(fill="x", padx=10, pady=(2, 6))
             tbl.columnconfigure(0, weight=1)
@@ -775,14 +776,14 @@ class CalendarPage:
                 tk.Label(tbl, text=(f"{s:.1f}" + ("*" if p.get("scoreFrom") else "")) if s is not None else "-",
                          font=self.F(10, True), bg=CARD, fg=parse_color(s) if s is not None else DIM, width=6, anchor="e").grid(row=i, column=1, sticky="e")
                 tk.Label(tbl, text=status_name(p.get("s")), font=self.F(9), bg=CARD, fg=KINDC[kk], width=6, anchor="e").grid(row=i, column=2, sticky="e")
-        # 직업
+        # classes
         cc = {}
         for p in roster:
             if kind_of(p.get("s")) == "accept" and p.get("c"):
                 cc[p["c"]] = cc.get(p["c"], 0) + 1
         miss = [c for c in CLASS_KO if c not in cc] if ev.get("diff") else []
         if ev.get("diff"):
-            self._section(box, "빠진 직업" if miss else "직업", f"{len(miss)}개" if miss else "모두 1명 이상")
+            self._section(box, T("Missing classes") if miss else T("Classes"), T("{0} missing", len(miss)) if miss else T("every class covered"))
             if miss:
                 gw = tk.Frame(box, bg=PANEL)
                 gw.pack(fill="x")
@@ -792,11 +793,11 @@ class CalendarPage:
                 for col_ in range(4):
                     gw.columnconfigure(col_, weight=1, uniform="cls")
         if ev.get("rosterSavedAt"):
-            self.L(box, f"참가자 정보: {time.strftime('%m/%d %H:%M', time.localtime(ev['rosterSavedAt']))} 저장", 8, DIM).pack(fill="x", pady=(12, 4))
-        # 복사 버튼 (아래 고정)
+            self.L(box, T("Invitees saved {0}", time.strftime('%m/%d %H:%M', time.localtime(ev['rosterSavedAt']))), 8, DIM).pack(fill="x", pady=(12, 4))
+        # copy buttons (pinned at the bottom)
         inner = tk.Frame(self.actions, bg=PANEL)
         inner.pack(fill="x", padx=12, pady=(4, 12))
-        for i, (text, kinds) in enumerate((("응답 안 한 사람 복사", ("pending",)), ("수락 명단 복사", ("accept",)))):
+        for i, (text, kinds) in enumerate(((T("Copy who hasn't replied"), ("pending",)), (T("Copy accepted list"), ("accept",)))):
             inner.columnconfigure(i, weight=1, uniform="b")
             tk.Button(inner, text=text, command=lambda k=kinds: self.copy(ev, k), font=self.F(10, True), bg="#26305a", fg=FG,
                       activebackground="#2f3966", activeforeground=FG, relief="flat", bd=0, pady=7, cursor="hand2"
@@ -814,11 +815,11 @@ class CalendarPage:
         names = [(p.get("n") or "").split("-")[0] for p in ev.get("roster") or [] if kind_of(p.get("s")) in kinds]
         if "pending" in kinds:
             if not names:
-                self.win.toast("응답 안 한 사람이 없어요.")
+                self.win.toast(T("Everyone has replied."))
                 return
-            text = f"[{when} {ev['title']}] 아직 응답 안 하신 분: {', '.join(names)}\n게임 달력에서 수락/거절 부탁드려요!"
+            text = T("[{0} {1}] Not answered yet: {2}\nPlease accept or decline in the game calendar!", when, ev['title'], ', '.join(names))
         else:
-            text = f"[{when} {ev['title']}] 수락 {len(names)}명" + (f"/{ev['target']}" if ev.get("target") else "") + f": {', '.join(names)}"
+            text = T("[{0} {1}] Accepted: {2}", when, ev['title'], len(names)) + (f"/{ev['target']}" if ev.get("target") else "") + f": {', '.join(names)}"
         self.win.root.clipboard_clear()
         self.win.root.clipboard_append(text)
-        self.win.toast("복사했어요. 디스코드나 채팅에 붙여 넣으세요.")
+        self.win.toast(T("Copied. Paste it into Discord or chat."))

@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
 """
-Warband Calendar - 모바일 보기 서버
+Warband Calendar - mobile view server
 
-게임(애드온)이 저장한 일정·참가자·로그 점수를 휴대폰 브라우저/홈 화면 앱에서 볼 수 있게 해 줘요.
-  python calendar_server.py              # 서버 시작 (휴대폰에서 출력된 주소로 접속)
-  python calendar_server.py --export x.json   # 한 번만 JSON 파일로 내보내기
+Shows the events, invitees and log scores saved by the add-on in a phone browser / home-screen app.
+  python calendar_server.py              # start the server (open the printed address on your phone)
+  python calendar_server.py --export x.json   # export once to a JSON file
 
-- 실행하면 PC 브라우저에 QR 코드 화면이 열려요. 휴대폰 카메라로 QR을 찍으면 바로 접속돼요. (코드를 붙여넣을 필요 없음)
-- 로컬 네트워크(같은 Wi-Fi/사설망)에서는 접속 코드 없이 열려요. 외부 접속 터널(--tunnel)은 주소에 코드가 들어가요.
-- 접속 코드는 주소 경로(/t/<코드>/)에 들어 있어서, 홈 화면 앱으로 바꿔도 사라지지 않아요.
-- 읽기 전용이에요. 수락/거절 같은 응답은 게임에서만 할 수 있어요.
-- 데이터는 게임이 로그아웃/리로드할 때 파일로 저장되는 시점 기준이에요.
+- On start a QR page opens in the PC browser. Scan it with the phone camera to connect (nothing to paste).
+- On the local network (same Wi-Fi / private network) no access code is needed. The external tunnel (--tunnel) puts a code in the address.
+- The code lives in the path (/t/<code>/), so it survives being added to the home screen.
+- Read-only. Responses such as accept/decline only happen in game.
+- The data is as of the last time the game wrote its file (log out / reload).
 """
 import argparse
 import io
@@ -32,24 +32,25 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
 import wcl_sync as w
+from i18n import T
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 MOBILE_DIR = os.path.join(HERE, "mobile")
 
 DIFF_BY_ID = {16: "mythic", 23: "mythic", 8: "mythic", 15: "heroic", 2: "heroic", 14: "normal", 1: "normal"}
 WCL_DIFF = {"mythic": 5, "heroic": 4, "normal": 3}
-TARGET = {"mythic": 20, "heroic": 30, "normal": 30}  # 목표 인원 (애드온과 같은 값)
+TARGET = {"mythic": 20, "heroic": 30, "normal": 30}  # target size (same as the add-on)
 KEYWORDS = [("mythic", ("신화", "mythic")), ("heroic", ("영웅", "heroic")), ("normal", ("일반", "normal"))]
-DIFF_KO = {"mythic": "신화", "heroic": "영웅", "normal": "일반"}
+DIFF_KO = {"mythic": T("Mythic"), "heroic": T("Heroic"), "normal": T("Normal")}
 
 
 def raid_base(label):
-    """'맹독심연 (신화)' → '맹독심연'"""
+    """'Raid Name (Mythic)' → 'Raid Name'"""
     return re.sub(r"\s*\([^)]*\)", "", label or "").strip()
 
 
 def zone_for(label, zones):
-    """장소 이름에 맞는 WCL 존 ID (애드온과 같은 규칙)"""
+    """WCL zone ID for a location name (same rules as the add-on)"""
     base = raid_base(label).lower()
     if not base:
         return None
@@ -61,12 +62,12 @@ def zone_for(label, zones):
 
 
 def score_entry(sc, wd, zone_id, main_zone):
-    """한 사람의 점수 한 칸 → (점수, 쓰인 존ID, 다른 레이드로 대신했는지)"""
+    """one score for a player → (score, zone ID used, whether another raid stood in)"""
     if not sc or not wd:
         return None, None, False
     z = sc.get("z")
     if not isinstance(z, dict):
-        return (sc.get(wd) or None), None, False      # 레이드 구분이 없던 예전 형식
+        return (sc.get(wd) or None), None, False      # old format without per-raid scores
     if zone_id is not None and (z.get(zone_id) or {}).get(wd):
         return z[zone_id][wd], zone_id, False
     if main_zone is not None and (z.get(main_zone) or {}).get(wd):
@@ -80,7 +81,7 @@ def score_entry(sc, wd, zone_id, main_zone):
 
 
 def diff_of(info, title):
-    """난이도 ID → 장소 표기 '(신화)' → 일정 제목 순으로 판별 (애드온과 같은 규칙)"""
+    """difficulty ID → '(Mythic)' in the location → event title (same rules as the add-on)"""
     if info:
         d = DIFF_BY_ID.get(info.get("diffId"))
         if d:
@@ -97,7 +98,7 @@ def diff_of(info, title):
 
 
 def _num_keys(table):
-    """lupa가 숫자 키를 float/int 로 줄 수 있어 정수로 통일"""
+    """lupa may return numeric keys as float/int, so normalize to int"""
     out = {}
     for k, v in (table or {}).items():
         out[int(k) if isinstance(k, (int, float)) and not isinstance(k, bool) else k] = v
@@ -116,7 +117,7 @@ def read_scores(addon_dir):
     scores = {}
     for name, sc in (data.get("scores") or {}).items():
         sc = _num_keys(sc)
-        if isinstance(sc.get("z"), dict):   # 레이드(존)별 새 형식
+        if isinstance(sc.get("z"), dict):   # new per-raid (zone) format
             sc["z"] = {int(z): _num_keys(byd) for z, byd in _num_keys(sc["z"]).items()}
         scores[name] = sc
     zones = {int(z): n for z, n in _num_keys(data.get("zones") or {}).items()}
@@ -124,8 +125,8 @@ def read_scores(addon_dir):
 
 
 def build_calendar(db, scores, scores_generated=0, zones=None, main_zone=None):
-    """모든 캐릭터의 저장된 일정을 합쳐 폰용 JSON 구조로 만듦.
-    같은 날·같은 시간·같은 제목이라도 일정 ID가 다르면 다른 일정으로 따로 둠 (예전 저장분은 ID 없이 합침)."""
+    """Merge every character's saved events into the JSON structure for the phone.
+    Events with the same day, time and title stay separate when their event IDs differ (old data without IDs is merged)."""
     chars, out, by_base = [], [], {}
     info_db, roster_db, memo_db = db.get("info") or {}, db.get("roster") or {}, db.get("memos") or {}
     ov_db = db.get("logOv") or {}
@@ -163,17 +164,17 @@ def build_calendar(db, scores, scores_generated=0, zones=None, main_zone=None):
         key, base = ev["key"], ev["base"]
         info = info_db.get(key) or info_db.get(base) or {}
         ov = ov_db.get(key) or ov_db.get(base) or {}
-        # 공대장이 제목과 레이드 입구를 다르게 올린 일정은 애드온에서 지정한 기준을 따름
+        # events whose title and raid location disagree follow the basis chosen in the add-on
         diff = diff_of(ov, "") if ov else diff_of(info, ev["title"])
         basis_label = ov.get("label") or info.get("label")
         zone_id = zone_for(basis_label, zones)
-        # 장소와 제목이 서로 다른 난이도를 가리키면 알려 줌
+        # report when location and title point to different difficulties
         warn = None
         if not ov:
             a = diff_of(info, "")
             b2_ = diff_of(None, ev["title"])
             if a and b2_ and a != b2_:
-                warn = f"난이도가 달라요 · 장소 {DIFF_KO.get(a, a)} / 제목 {DIFF_KO.get(b2_, b2_)}"
+                warn = T("Difficulty mismatch · location {0} / title {1}", DIFF_KO.get(a, a), DIFF_KO.get(b2_, b2_))
         ev.update(diff=diff, label=info.get("label"), etype=info.get("etype"), desc=info.get("desc"),
                   creator=info.get("creator"), memo=memo_db.get(key) or memo_db.get(base), target=TARGET.get(diff),
                   logBasis=raid_base(basis_label) or None, logManual=bool(ov) or None, diffWarn=warn,
@@ -195,17 +196,19 @@ def build_calendar(db, scores, scores_generated=0, zones=None, main_zone=None):
             ev["rosterSavedAt"] = r.get("updated")
         ev["roster"] = roster
         ev["mine"].sort(key=lambda c: c["name"] or "")
-    # 제목·시간이 같은 일정이 여럿이면 화면에 #번호를 붙여 구분
+    # number events that share title and time with #n
     for groups in by_base.values():
         if len(groups) > 1:
             for i, g in enumerate(sorted(groups, key=lambda x: x["id"] or 0), 1):
                 g["title"] = f"{g['title']} #{i}"
     out.sort(key=lambda e: (e["date"], e["hour"], e["minute"], e["title"]))
-    return {"generated": int(time.time()), "scoresGenerated": scores_generated, "chars": chars, "events": out}
+    import i18n
+    return {"generated": int(time.time()), "scoresGenerated": scores_generated, "chars": chars, "events": out,
+            "lang": i18n.LANG}                              # the mobile page follows the program language
 
 
 # ---------------------------------------------------------------------------
-# 홈 화면 아이콘 (PNG를 직접 그려서 만듦: 별도 패키지 없이)
+# Home-screen icon (PNG drawn by hand, no extra packages)
 # ---------------------------------------------------------------------------
 _icon_cache = {}
 
@@ -216,17 +219,17 @@ def png_icon(size):
 
     def pixel(x, y):
         u, v = (x + 0.5) / size, (y + 0.5) / size
-        if 0.17 <= u <= 0.83 and 0.22 <= v <= 0.84:          # 달력 한 장
+        if 0.17 <= u <= 0.83 and 0.22 <= v <= 0.84:          # calendar sheet
             if v <= 0.40:
-                return (222, 56, 56, 255)                     # 빨간 띠
+                return (222, 56, 56, 255)                     # red band
             gx, gy = (u - 0.17) / 0.66, (v - 0.40) / 0.44
             col, row = int(gx * 4), int(gy * 3)
             fx, fy = gx * 4 - col, gy * 3 - row
             if 0.2 < fx < 0.75 and 0.2 < fy < 0.7 and (col, row) != (3, 2):
-                return (60, 64, 90, 255)                      # 칸 표시
+                return (60, 64, 90, 255)                      # grid
             return (245, 245, 250, 255)
         if 0.30 <= u <= 0.36 and 0.15 <= v <= 0.27 or 0.64 <= u <= 0.70 and 0.15 <= v <= 0.27:
-            return (245, 245, 250, 255)                       # 고리
+            return (245, 245, 250, 255)                       # rings
         return (20, 22, 36, 255)
 
     raw = bytearray()
@@ -245,9 +248,9 @@ def png_icon(size):
 
 
 def manifest_for(base):
-    """base: '/' 또는 '/t/<코드>/' — 홈 화면 앱이 열릴 때도 같은 경로(코드 포함)로 열리게 함"""
+    """base: '/' or '/t/<code>/' — so the home-screen app opens the same path (code included)"""
     return {
-        "name": "Warband Calendar", "short_name": "WB 달력", "start_url": base, "scope": base, "display": "standalone",
+        "name": "Warband Calendar", "short_name": T("WB Calendar"), "start_url": base, "scope": base, "display": "standalone",
         "background_color": "#0d0e14", "theme_color": "#0d0e14", "lang": "ko",
         "icons": [{"src": base + "icon-192.png", "sizes": "192x192", "type": "image/png"},
                   {"src": base + "icon-512.png", "sizes": "512x512", "type": "image/png"}],
@@ -259,15 +262,15 @@ TAILSCALE_NET = ipaddress.ip_network("100.64.0.0/10")
 
 
 # ---------------------------------------------------------------------------
-# 서버
+# Server
 # ---------------------------------------------------------------------------
 class State:
     def __init__(self, cfg, token):
         self.cfg, self.token = cfg, token
-        self.public_url = None                              # 외부 접속용 터널 주소
+        self.public_url = None                              # tunnel address for external access
         self.require_token = bool(cfg.get("mobile_require_token"))
         self.sig, self.payload, self.error = None, b"{}", None
-        self.app = None                                     # companion.py 의 제어판 (있을 때만)
+        self.app = None                                     # control panel from companion.py (when present)
 
     def calendar_json(self):
         sv = w.newest_savedvars(self.cfg["savedvariables"])
@@ -278,7 +281,7 @@ class State:
         if sig != self.sig:
             try:
                 if not sv:
-                    raise RuntimeError("저장소 파일을 찾지 못했어요. 게임에서 애드온을 켜고 한 번 접속/로그아웃하세요.")
+                    raise RuntimeError(T("No SavedVariables file found. Enable the add-on in game and log in/out once."))
                 db, _ = w.read_savedvars(self.cfg["savedvariables"])
                 scores, gen, zones, main_zone = read_scores(addon_dir)
                 self.payload = json.dumps(build_calendar(db, scores, gen, zones, main_zone),
@@ -294,7 +297,7 @@ class State:
 
 def make_handler(state):
     class Handler(BaseHTTPRequestHandler):
-        def log_message(self, fmt, *args):  # 조용히
+        def log_message(self, fmt, *args):  # stay quiet
             pass
 
         def _send(self, code, body, ctype="text/plain; charset=utf-8", cache="no-store"):
@@ -306,7 +309,7 @@ def make_handler(state):
             self.wfile.write(body)
 
         def _client_ok_without_token(self):
-            """같은 PC/같은 Wi-Fi(사설망)/Tailscale 에서 온 요청이고, 중간 프록시(터널)를 거치지 않았으면 코드 없이 허용"""
+            """requests from this PC / the same Wi-Fi (private network) / Tailscale that didn't pass a proxy (tunnel) need no code"""
             if any(h in self.headers for h in PROXY_HEADERS):
                 return False
             try:
@@ -346,15 +349,15 @@ def make_handler(state):
             url = urlparse(self.path)
             qs = parse_qs(url.query)
             path = url.path
-            if path == "/app" or path.startswith("/app/"):    # 제어판은 이 PC에서만
+            if path == "/app" or path.startswith("/app/"):    # control panel: this PC only
                 if not state.app or not self._is_local_pc():
-                    return self._send(403, "제어판은 이 PC에서만 열 수 있어요.".encode())
+                    return self._send(403, T("The control panel only opens on this PC.").encode())
                 return state.app.handle(self, "GET", path, qs, b"")
             path_token = None
             m = re.match(r"^/t/([^/]+)(/.*)?$", path)
-            if m:                                     # /t/<코드>/... : 코드가 경로에 들어 있는 주소
+            if m:                                     # /t/<code>/... : address with the code in the path
                 path_token, rest = m.group(1), m.group(2)
-                if rest is None:                      # 끝의 / 가 없으면 붙여서 다시 열기 (상대 경로가 맞도록)
+                if rest is None:                      # redirect to add the trailing / (so relative paths work)
                     self.send_response(301)
                     self.send_header("Location", f"/t/{path_token}/")
                     self.end_headers()
@@ -362,14 +365,14 @@ def make_handler(state):
                 path = rest
             base = f"/t/{path_token}/" if path_token else "/"
 
-            if path == "/connect":                    # 접속 안내(QR) 화면: 이 PC에서만
+            if path == "/connect":                    # QR page: this PC only
                 if not self._is_local_pc():
-                    return self._send(403, "이 화면은 서버를 실행한 PC에서만 볼 수 있어요.".encode())
+                    return self._send(403, T("This page is only available on the PC running the server.").encode())
                 return self._send(200, connect_page(state, self.server.server_address[1]).encode("utf-8"),
                                   "text/html; charset=utf-8")
             if path == "/api/calendar.json":
                 if not self._authorized(qs, path_token):
-                    return self._send(401, json.dumps({"error": "접속 권한이 없어요. PC에 나온 QR 코드로 다시 열어 주세요"},
+                    return self._send(401, json.dumps({"error": T("No access. Open it again with the QR code shown on the PC")},
                                                       ensure_ascii=False).encode(), "application/json; charset=utf-8")
                 try:
                     return self._send(200, state.calendar_json(), "application/json; charset=utf-8")
@@ -405,7 +408,7 @@ def ensure_token(cfg, cfg_path):
     if token:
         return token
     token = secrets.token_urlsafe(9)
-    if os.path.exists(cfg_path):  # 다음 실행에도 같은 코드를 쓰도록 저장
+    if os.path.exists(cfg_path):  # save so the next start uses the same code
         with open(cfg_path, encoding="utf-8") as fh:
             raw = json.load(fh)
         raw["mobile_token"] = token
@@ -415,7 +418,7 @@ def ensure_token(cfg, cfg_path):
 
 
 # ---------------------------------------------------------------------------
-# QR 코드 / 접속 안내 화면 (qrcode 패키지가 없으면 주소만 보여줌)
+# QR code / connect page (addresses only without the qrcode package)
 # ---------------------------------------------------------------------------
 def qr_svg(text):
     try:
@@ -434,7 +437,7 @@ def print_qr(text):
     try:
         import qrcode
     except ImportError:
-        print("  (QR 코드를 보려면: pip install qrcode)")
+        print(T("  (for QR codes: pip install qrcode)"))
         return
     qr = qrcode.QRCode(border=1)
     qr.add_data(text)
@@ -446,10 +449,10 @@ def print_qr(text):
 
 
 def access_urls(state, port):
-    """(이름, 주소, 설명) 목록"""
-    urls = [("로컬 네트워크 (같은 Wi-Fi)", f"http://{lan_ip()}:{port}/", "코드 없이 열려요")]
+    """list of (name, address, description)"""
+    urls = [(T("Local network (same Wi-Fi)"), f"http://{lan_ip()}:{port}/", T("opens without a code"))]
     if state.public_url and state.token:
-        urls.insert(0, ("외부 네트워크", f"{state.public_url}/t/{state.token}/", "어디서든 열려요 · 주소에 코드가 들어 있어요"))
+        urls.insert(0, (T("External network"), f"{state.public_url}/t/{state.token}/", T("opens anywhere · the address contains a code")))
     return urls
 
 
@@ -457,26 +460,16 @@ def connect_page(state, port):
     cards = []
     for name, url, note in access_urls(state, port):
         svg = qr_svg(url)
-        qr = svg if svg else '<p class="noqr">QR을 보려면 PC에서 <code>pip install qrcode</code> 후 다시 실행하세요.</p>'
+        qr = svg if svg else T('<p class="noqr">For QR codes, run <code>pip install qrcode</code> on the PC and start again.</p>')
         cards.append(f'<section><h2>{name}</h2><div class="qr">{qr}</div><p class="note">{note}</p>'
                      f'<input readonly value="{url}" onclick="this.select()"></section>')
     if not state.public_url:
-        cards.append('<section><h2>외부 네트워크에서 보려면</h2><p class="note">프로그램의 '
-                     '<b>모바일 연동 → 외부 네트워크</b>를 켜면 어디서든 열리는 주소와 QR이 여기에 나타나요.</p></section>')
-    return f"""<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Warband Calendar - 휴대폰으로 열기</title>
-<style>body{{font-family:system-ui,'Malgun Gothic',sans-serif;background:#0d0e14;color:#eee;margin:0;padding:24px}}
-h1{{font-size:20px;margin:0 0 4px}} .sub{{color:#9aa;margin:0 0 18px}} main{{display:flex;flex-wrap:wrap;gap:18px}}
-section{{background:#171a24;border:1px solid #2a2f40;border-radius:12px;padding:16px;width:280px}}
-h2{{font-size:15px;margin:0 0 10px;color:#ffd100}} .qr svg{{width:100%;height:auto;background:#fff;border-radius:8px}}
-.note{{color:#aab;font-size:13px;margin:10px 0 8px}} input{{width:100%;box-sizing:border-box;background:#0d0e14;color:#cde;border:1px solid #2a2f40;border-radius:6px;padding:6px;font-size:12px}}
-code{{background:#0d0e14;padding:1px 5px;border-radius:4px}}</style>
-<h1>휴대폰으로 열기</h1><p class="sub">휴대폰 카메라로 QR 코드를 찍으면 바로 열려요. 열린 뒤 브라우저 메뉴의 <b>홈 화면에 추가</b>를 누르면 앱처럼 쓸 수 있어요.</p>
-<main>{''.join(cards)}</main></html>"""
+        cards.append(T('<section><h2>From an external network</h2><p class="note">Turn on <b>Mobile → External network</b> in the program and an address and QR code that work anywhere appear here.</p></section>'))
+    return T('<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">\n<title>Warband Calendar - Open on your phone</title>\n<style>body{{font-family:system-ui,\'Malgun Gothic\',sans-serif;background:#0d0e14;color:#eee;margin:0;padding:24px}}\nh1{{font-size:20px;margin:0 0 4px}} .sub{{color:#9aa;margin:0 0 18px}} main{{display:flex;flex-wrap:wrap;gap:18px}}\nsection{{background:#171a24;border:1px solid #2a2f40;border-radius:12px;padding:16px;width:280px}}\nh2{{font-size:15px;margin:0 0 10px;color:#ffd100}} .qr svg{{width:100%;height:auto;background:#fff;border-radius:8px}}\n.note{{color:#aab;font-size:13px;margin:10px 0 8px}} input{{width:100%;box-sizing:border-box;background:#0d0e14;color:#cde;border:1px solid #2a2f40;border-radius:6px;padding:6px;font-size:12px}}\ncode{{background:#0d0e14;padding:1px 5px;border-radius:4px}}</style>\n<h1>Open on your phone</h1><p class="sub">Scan a QR code with your phone camera to open it. Then use <b>Add to Home Screen</b> in the browser menu to use it like an app.</p>\n<main>{0}</main></html>', ''.join(cards))
 
 
 # ---------------------------------------------------------------------------
-# 집 밖에서도 보기: Cloudflare 임시 터널(cloudflared)
+# External access: temporary Cloudflare tunnel (cloudflared)
 # ---------------------------------------------------------------------------
 def find_cloudflared():
     found = shutil.which("cloudflared")
@@ -490,7 +483,7 @@ def find_cloudflared():
 
 
 def hidden_popen_kwargs():
-    """Windows 에서 검은 명령 창이 뜨지 않게 하는 옵션 (다른 OS 는 빈 값)"""
+    """options that keep Windows from showing a black console window (empty on other systems)"""
     if os.name != "nt" or not hasattr(subprocess, "STARTUPINFO"):
         return {}
     si = subprocess.STARTUPINFO()
@@ -500,43 +493,43 @@ def hidden_popen_kwargs():
 
 
 def start_tunnel(port, state, log=print):
-    """cloudflared 를 창 없이 뒤에서 실행. 주소·오류는 log 로 알려 줌 (프로그램의 진행 기록)"""
+    """run cloudflared in the background without a window; the address and errors go to log (the program's activity log)"""
     exe = find_cloudflared()
     if not exe:
-        log("! cloudflared 를 찾지 못했어요. 한 번만 설치해 주세요:")
+        log(T("! cloudflared not found. Install it once:"))
         log("    Windows:  winget install --id Cloudflare.cloudflared")
-        log("    그 전까지는 로컬 네트워크(같은 Wi-Fi)에서만 열려요.")
+        log(T("    Until then it only opens on the local network (same Wi-Fi)."))
         return None
     proc = subprocess.Popen([exe, "tunnel", "--url", f"http://localhost:{port}", "--no-autoupdate"],
                             stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                             text=True, encoding="utf-8", errors="replace", **hidden_popen_kwargs())
-    log("외부 접속 주소를 만드는 중이에요… (창 없이 뒤에서 실행돼요)")
+    log(T("Creating the external address… (runs in the background, no window)"))
 
     def reader():
         for line in proc.stdout:
             m = re.search(r"https://[a-z0-9-]+\.trycloudflare\.com", line)
             if m and not state.public_url:
                 state.public_url = m.group(0)
-                log(f"외부 접속 주소가 만들어졌어요: {state.public_url}/t/{state.token}/")
+                log(T("External address ready: {0}/t/{1}/", state.public_url, state.token))
             elif " ERR " in line or "error" in line.lower() and "failed" in line.lower():
-                log("  터널: " + line.strip()[:160])
+                log(T("  tunnel: ") + line.strip()[:160])
         code = proc.wait()
         if state.public_url or code:
-            log(f"외부 접속 터널이 끝났어요 (코드 {code}).")
+            log(T("The external tunnel stopped (code {0}).", code))
         state.public_url = None
     threading.Thread(target=reader, daemon=True).start()
     return proc
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(description="Warband Calendar 모바일 보기 서버")
+    ap = argparse.ArgumentParser(description=T("Warband Calendar mobile view server"))
     ap.add_argument("--config", default=w.DEFAULT_CONFIG)
     ap.add_argument("--port", type=int, default=None)
-    ap.add_argument("--no-token", action="store_true", help="접속 코드를 아예 쓰지 않기 (로컬 네트워크에서만 쓰세요, --tunnel 과는 함께 못 써요)")
-    ap.add_argument("--require-token", action="store_true", help="로컬 네트워크에서도 접속 코드를 요구하기")
-    ap.add_argument("--tunnel", action="store_true", help="외부에서 열리는 임시 주소 만들기 (cloudflared 필요)")
-    ap.add_argument("--no-browser", action="store_true", help="QR 안내 화면을 자동으로 열지 않기")
-    ap.add_argument("--export", metavar="FILE", help="JSON 파일로 한 번 내보내고 종료")
+    ap.add_argument("--no-token", action="store_true", help=T("never require an access code (local network only; can't be combined with --tunnel)"))
+    ap.add_argument("--require-token", action="store_true", help=T("require the access code on the local network too"))
+    ap.add_argument("--tunnel", action="store_true", help=T("create a temporary external address (needs cloudflared)"))
+    ap.add_argument("--no-browser", action="store_true", help=T("don't open the QR page automatically"))
+    ap.add_argument("--export", metavar="FILE", help=T("export once to a JSON file and exit"))
     args = ap.parse_args(argv)
 
     cfg = w.load_config(args.config)
@@ -545,10 +538,10 @@ def main(argv=None):
         scores, gen, zones, main_zone = read_scores(cfg.get("addon_dir"))
         with open(args.export, "w", encoding="utf-8") as fh:
             json.dump(build_calendar(db, scores, gen, zones, main_zone), fh, ensure_ascii=False)
-        print(f"내보냈어요: {args.export}")
+        print(T("Exported: {0}", args.export))
         return
     if args.no_token and args.tunnel:
-        raise SystemExit("--no-token 과 --tunnel 은 함께 쓸 수 없어요. (외부에 공개되면 누구나 볼 수 있어요)")
+        raise SystemExit(T("--no-token and --tunnel can't be combined. (Anyone could see it once it is public.)"))
 
     token = None if args.no_token else ensure_token(cfg, args.config)
     port = args.port or int(cfg.get("mobile_port", 8765))
@@ -556,13 +549,13 @@ def main(argv=None):
     if args.require_token:
         state.require_token = True
     server = ThreadingHTTPServer(("0.0.0.0", port), make_handler(state))
-    print("== Warband Calendar 모바일 보기 ==")
-    print(f"PC 에서 QR 안내:  http://localhost:{port}/connect")
+    print(T("== Warband Calendar mobile view =="))
+    print(T("QR page on this PC:  http://localhost:{0}/connect", port))
     for name, url, note in access_urls(state, port):
         print(f"{name}:  {url}   ({note})")
     print_qr(access_urls(state, port)[-1][1])
-    print("휴대폰 카메라로 QR을 찍어 열고, 브라우저 메뉴의 '홈 화면에 추가'를 누르면 앱처럼 쓸 수 있어요.")
-    print("(처음에 Windows 방화벽 허용 창이 뜨면 '개인 네트워크'를 허용하세요. 종료: Ctrl+C)")
+    print(T("Scan the QR code with your phone camera, then use 'Add to Home Screen' in the browser menu to use it like an app."))
+    print(T("(If Windows Firewall asks, allow 'Private networks'. Ctrl+C to stop.)"))
     tunnel = start_tunnel(port, state) if args.tunnel else None
     if tunnel:
         def _show_qr():
@@ -580,7 +573,7 @@ def main(argv=None):
     try:
         server.serve_forever()
     except KeyboardInterrupt:
-        print("종료")
+        print(T("Quit"))
     finally:
         if tunnel:
             tunnel.terminate()
