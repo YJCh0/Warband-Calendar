@@ -4044,7 +4044,8 @@ end
 SLabel(T("|cffffd100Raid presets|r"), 24, -716, 16)
 local function PresetToggle(key, x, w, onText, offText)
     local b = SButton("", x, -744, w, function()
-        DB.settings[key] = (DB.settings[key] == false) and nil or false
+        -- on (nil) <-> off (false). ('x and nil or false' would always give false)
+        if DB.settings[key] == false then DB.settings[key] = nil else DB.settings[key] = false end
         S.Refresh()
         if PR.M and PR.M:IsShown() then PR.M.Refresh() end
     end)
@@ -4076,7 +4077,7 @@ StaticPopupDialogs["WARBANDCAL_RELOAD"] = {
 }
 -- the game's own calendar button (minimap clock / keybind) opens Warband Calendar instead
 S.replaceBtn = SButton("", 468, -840, 214, function()
-    DB.settings.replaceCal = (DB.settings.replaceCal == false) and nil or false
+    if DB.settings.replaceCal == false then DB.settings.replaceCal = nil else DB.settings.replaceCal = false end
     S.Refresh()
 end)
 SButton(T("Close"), 690, -840, 120, function() S:Hide() end)
