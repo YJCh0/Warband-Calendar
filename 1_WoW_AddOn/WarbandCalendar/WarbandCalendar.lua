@@ -260,6 +260,8 @@ local KO = { -- English -> Korean
     ["Usage: /wcal alert lead 60 10  (alert N minutes before start)"] = "사용법: /wcal alert lead 60 10  (시작 N분 전에 알림)",
     ["Usage: /wcal scale 1.2  (0.6 - 2.0)"] = "사용법: /wcal scale 1.2  (0.6 ~ 2.0)",
     ["Warband Calendar"] = "전투부대 달력",
+    ["Game calendar: |cff6fdc8cWarband|r"] = "게임 달력 버튼: |cff6fdc8c이 애드온|r",
+    ["Game calendar: |cffff6060Blizzard|r"] = "게임 달력 버튼: |cffff6060기본 달력|r",
     ["Warband Calendar settings"] = "전투부대 달력 설정",
     ["Wed"] = "수",
     ["Weekly copy finished: %d week(s) created"] = "매주 복사를 마쳤어요: %d주 성공",
@@ -2516,7 +2518,8 @@ local function BuildEditor()
     local saveBtn = Btn(T("Save"), 24, -644, 150, Save)
     Btn(T("Cancel"), 184, -644, 110, function() E:Hide() end)
     Btn(T("Open in Blizzard calendar"), 304, -644, 230, function()
-        if ToggleCalendar then pcall(ToggleCalendar) else Say(T("Can't open the Blizzard calendar.")) end
+        f.calBypass = true
+        if ToggleCalendar then pcall(ToggleCalendar) else f.calBypass = false; Say(T("Can't open the Blizzard calendar.")) end
     end)
 
     -- load preset: fill the invite list (+ title, location, time, description depending on settings)
@@ -4071,6 +4074,11 @@ StaticPopupDialogs["WARBANDCAL_RELOAD"] = {
     OnAccept = function() ReloadUI() end,
     timeout = 0, whileDead = true, hideOnEscape = true,
 }
+-- the game's own calendar button (minimap clock / keybind) opens Warband Calendar instead
+S.replaceBtn = SButton("", 468, -840, 214, function()
+    DB.settings.replaceCal = (DB.settings.replaceCal == false) and nil or false
+    S.Refresh()
+end)
 SButton(T("Close"), 690, -840, 120, function() S:Hide() end)
 
 function S.Refresh()
@@ -4094,6 +4102,7 @@ function S.Refresh()
     for _, b in ipairs(S.presetBtns or {}) do
         b:SetText(DB.settings[b.key] == false and b.offText or b.onText)
     end
+    S.replaceBtn:SetText(DB.settings.replaceCal == false and T("Game calendar: |cffff6060Blizzard|r") or T("Game calendar: |cff6fdc8cWarband|r"))
     local l = DB.settings.lang
     S.langBtn:SetText("Language / 언어: " .. ((l == "ko" and "한국어") or (l == "en" and "English")
         or ((GetLocale() == "koKR" and "자동 (한국어)") or "Auto (English)")))
@@ -4124,6 +4133,28 @@ end
 ---------------------------------------------------------------------
 -- Events / slash commands
 ---------------------------------------------------------------------
+-- Opening the game calendar (minimap clock button, keybind, ...) opens Warband Calendar instead.
+-- Hold Shift, use 'Open in Blizzard calendar', or turn it off in settings to get the game calendar.
+function f.HookGameCalendar()
+    if f.calHooked or not CalendarFrame then return end
+    f.calHooked = true
+    CalendarFrame:HookScript("OnShow", function(cal)
+        if f.calBypass or IsShiftKeyDown() or not DB or DB.settings.replaceCal == false then
+            f.calBypass = false
+            return
+        end
+        cal:SetAlpha(0)                                   -- hide it on the next frame, without a flicker
+        C_Timer.After(0, function() HideUIPanel(cal); cal:SetAlpha(1) end)
+        if f:IsShown() then f:Hide() else f:Show(); Refresh() end
+    end)
+end
+if EventUtil and EventUtil.ContinueOnAddOnLoaded then
+    EventUtil.ContinueOnAddOnLoaded("Blizzard_Calendar", f.HookGameCalendar)
+elseif Calendar_LoadUI then
+    hooksecurefunc("Calendar_LoadUI", f.HookGameCalendar)
+end
+f.HookGameCalendar()
+
 f:RegisterEvent("PLAYER_LOGIN")
 f:RegisterEvent("CALENDAR_UPDATE_EVENT_LIST")
 f:RegisterEvent("CALENDAR_UPDATE_EVENT")

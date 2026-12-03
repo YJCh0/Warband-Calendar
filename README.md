@@ -160,6 +160,9 @@ Sometimes the title says "Heroic" while the raid location is "Raid Name (Mythic)
 - The icon is **a calendar showing today's date** (server date; updates at midnight).
 - A **red number** shows unanswered events.
 
+### The game's calendar button
+The game's own calendar button (the clock/calendar on the minimap, or the calendar keybind) **opens Warband Calendar**. Hold **Shift** while clicking to get the Blizzard calendar, or switch it in **Settings → Game calendar**. The event editor's *Open in Blizzard calendar* still opens the original.
+
 ---
 
 ## Using the calendar
@@ -230,6 +233,8 @@ Open it with the **Settings** button above the calendar, `/wcal config`, or Shif
 - **Split main/bench** (default on): lets you choose **main only / everyone** when loading or inviting.
 - **Roster saves** (default accepted + tentative): whether "Save roster as preset" stores **accepted only** or **tentative too**.
 - **Open preset manager**
+
+**Game calendar: Warband / Blizzard**: what the game's calendar button opens (default: Warband Calendar; Shift-click always opens the Blizzard calendar).
 
 **Language / 언어**: Auto → 한국어 → English (applies after reloading the UI). See [Language](#language-english--한국어).
 
@@ -404,7 +409,7 @@ On the program's **Mobile** page:
 
 ## Updates (GitHub releases)
 
-New versions are published as *releases* of the GitHub repository **[YJCh0/Warband-Calendar](https://github.com/YJCh0/Warband-Calendar/releases)**. The program checks for the latest release at start and every 6 hours and shows **"New version available · 1.5 → 1.6"** at the top of the window.
+New versions are published as *releases* of the GitHub repository **[YJCh0/Warband-Calendar](https://github.com/YJCh0/Warband-Calendar/releases)**. The program checks for the latest release at start and every 6 hours and shows **"New version available · 1.7 → 1.8"** at the top of the window.
 
 **For users**
 - Using the exe: **Update now** → it downloads the new exe, swaps itself and restarts. Settings, keys and Drive setup stay.
@@ -422,7 +427,7 @@ New versions are published as *releases* of the GitHub repository **[YJCh0/Warba
 
 **Publishing a new version (every time)**
 1. Upload the changed files (**Add file → Upload files**, same locations).
-2. **Releases → Draft a new release** → type a **higher** tag such as `v1.6` under *Choose a tag* → title and notes → **Publish release**.
+2. **Releases → Draft a new release** → type a **higher** tag such as `v1.8` under *Choose a tag* → title and notes → **Publish release**.
 3. The **Actions** tab runs "Release build" (about 5 minutes). Then `WarbandCalendar.exe` and `WarbandCalendar-Companion.zip` are attached to the release. Users are notified only after the exe is attached.
    - The version number comes from the tag and is written into the program and the add-on (`.toc`). No need to edit it in the code.
    - A red ✗ means it failed; click it and capture the error. **Re-run jobs** retries without deleting the release.
