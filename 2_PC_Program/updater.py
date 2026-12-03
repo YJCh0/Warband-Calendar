@@ -62,6 +62,27 @@ def check(current, timeout=8):
     return info
 
 
+def fresh_env():
+    """Environment for starting another copy of this program.
+
+    A one-file exe hands its temporary unpack folder (_MEIxxxx) to child processes through
+    environment variables. That folder is deleted when this copy exits, so a restarted copy
+    that reuses it fails ("Can't find a usable init.tcl"). Ask PyInstaller to start clean.
+    """
+    env = dict(os.environ)
+    env["PYINSTALLER_RESET_ENVIRONMENT"] = "1"
+    for k in list(env):
+        if k.startswith("_PYI") or k in ("_MEIPASS2", "TCL_LIBRARY", "TK_LIBRARY", "TCLLIBPATH"):
+            env.pop(k, None)
+    return env
+
+
+def launch_detached(cmd, cwd):
+    """Start cmd as an independent process with a clean environment"""
+    flags = getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+    return subprocess.Popen(cmd, cwd=cwd, env=fresh_env(), creationflags=flags, close_fds=True)
+
+
 def current_exe():
     return os.path.abspath(sys.executable) if getattr(sys, "frozen", False) else None
 
@@ -129,6 +150,5 @@ def install_and_restart(info, progress=None, launch=True):
         os.replace(old, exe)                                # roll back on failure
         raise
     if launch:
-        flags = getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
-        subprocess.Popen([exe, "--after-update"], cwd=os.path.dirname(exe), creationflags=flags, close_fds=True)
+        launch_detached([exe, "--after-update"], os.path.dirname(exe))
     return True

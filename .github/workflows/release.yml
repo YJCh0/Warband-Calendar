@@ -1,0 +1,49 @@
+# Publishing a GitHub release (e.g. v1.3) builds the Windows exe and attaches it to that release.
+# The PC program watches these releases to show its "new version" banner.
+name: Release build
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    env:
+      PYTHONUTF8: "1"
+      PYTHONIOENCODING: utf-8
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Build the exe
+        shell: pwsh
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install pyinstaller requests lupa qrcode reportlab
+          $script = (Get-ChildItem -Recurse -Filter build_exe.py | Select-Object -First 1).FullName
+          $ver = "${{ github.event.release.tag_name }}"
+          if ($ver) { python $script --version $ver --package --out "$env:GITHUB_WORKSPACE\release" }
+          else      { python $script --package --out "$env:GITHUB_WORKSPACE\release" }
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Upload to the release
+        if: github.event_name == 'release'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "${{ github.event.release.tag_name }}" release\WarbandCalendar.exe release\WarbandCalendar-Companion.zip --clobber
+
+      - name: Keep the test build (manual runs)
+        if: github.event_name != 'release'
+        uses: actions/upload-artifact@v4
+        with:
+          name: WarbandCalendar
+          path: release/

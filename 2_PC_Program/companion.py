@@ -375,6 +375,21 @@ def autostart_path():
     return os.path.join(startup_dir(), "WarbandCalendarCompanion.vbs") if os.name == "nt" else None
 
 
+def autostart_target():
+    """(program to run, its arguments, working folder) for starting with Windows.
+
+    With the one-file exe, HERE is a temporary unpack folder that disappears when the
+    program exits, so the exe's own folder is used instead.
+    """
+    if FROZEN:
+        exe = os.path.abspath(sys.executable)
+        return exe, [], os.path.dirname(exe)
+    py = sys.executable
+    if py.lower().endswith("python.exe") and os.path.exists(py[:-10] + "pythonw.exe"):
+        py = py[:-10] + "pythonw.exe"
+    return py, [os.path.join(HERE, "companion.py")], HERE
+
+
 def set_autostart(enable, target_dir=None):
     path = os.path.join(target_dir, "WarbandCalendarCompanion.vbs") if target_dir else autostart_path()
     if not path:
@@ -383,19 +398,38 @@ def set_autostart(enable, target_dir=None):
         if os.path.exists(path):
             os.remove(path)
         return False
-    if FROZEN:
-        cmd = f'"""{sys.executable}"" --minimized"'
-    else:
-        py = sys.executable
-        if py.lower().endswith("python.exe") and os.path.exists(py[:-10] + "pythonw.exe"):
-            py = py[:-10] + "pythonw.exe"
-        cmd = f'"""{py}"" ""{os.path.join(HERE, "companion.py")}"" --minimized"'
+    prog, args, workdir = autostart_target()
+    q = lambda x: '""' + x + '""'
+    cmd = '"' + " ".join([q(prog)] + [q(a) for a in args] + ["--minimized"]) + '"'
+    vb = lambda x: x.replace('"', '""')
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w", encoding="utf-8", newline="") as fh:
-        fh.write('Set sh = CreateObject("WScript.Shell")\r\n'
-                 f'sh.CurrentDirectory = "{HERE}"\r\n'
-                 f'sh.Run {cmd}, 0, False\r\n')
+        # if the program was moved or deleted, end quietly instead of showing a script error
+        fh.write("On Error Resume Next\r\n"
+                 'Set fso = CreateObject("Scripting.FileSystemObject")\r\n'
+                 f'If Not fso.FileExists("{vb(prog)}") Then WScript.Quit\r\n'
+                 'Set sh = CreateObject("WScript.Shell")\r\n'
+                 f'If fso.FolderExists("{vb(workdir)}") Then sh.CurrentDirectory = "{vb(workdir)}"\r\n'
+                 f"sh.Run {cmd}, 0, False\r\n")
     return True
+
+
+def refresh_autostart():
+    """Rewrite an existing start-with-Windows entry so it points at this copy of the program
+    (fixes entries left by older versions or a moved folder). Does nothing when it is off."""
+    path = autostart_path()
+    if not path or not os.path.exists(path):
+        return False
+    try:
+        prog = autostart_target()[0]
+        with open(path, encoding="utf-8", errors="replace") as fh:
+            body = fh.read()
+        if prog in body.replace('""', '"') and "On Error Resume Next" in body:
+            return False
+        set_autostart(True)
+        return True
+    except OSError:
+        return False
 
 
 # ---------------------------------------------------------------------------
@@ -920,6 +954,8 @@ def main(argv=None):
     app.shutdown_cb = lambda: (app.stop.set(), server.shutdown())
     threading.Thread(target=app.auto_loop, daemon=True).start()
     threading.Thread(target=app.update_loop, daemon=True).start()
+    if refresh_autostart():
+        app.log(T("Updated the start-with-Windows entry to this program's location."))
     if args.after_update:
         app.log(T("Updated to version {0}.", VERSION))
 

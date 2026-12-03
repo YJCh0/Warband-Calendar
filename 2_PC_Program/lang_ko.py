@@ -1,6 +1,7 @@
 """Korean translations for the PC program (English source text -> Korean). Generated; edit freely."""
 
 KO = {
+    "Updated the start-with-Windows entry to this program's location.": '자동 실행 등록을 지금 프로그램 위치로 고쳤어요.',
     'Warband Calendar': '전투부대 달력',
     '    Until then it only opens on the local network (same Wi-Fi).': '    그 전까지는 로컬 네트워크(같은 Wi-Fi)에서만 열려요.',
     '   |   scores saved for {0} players': '   |   점수 {0}명 저장됨',

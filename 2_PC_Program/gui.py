@@ -572,7 +572,7 @@ class MainWindow:
             return                                  # same language as now: nothing to restart
         if messagebox.askyesno("Language / 언어", T("Restart now to switch the language?")):
             try:
-                subprocess.Popen(c.restart_command(), cwd=os.path.dirname(os.path.abspath(c.__file__)))
+                c.up.launch_detached(c.restart_command(), c.autostart_target()[2])
             except Exception as exc:
                 self.toast(T("Couldn't restart: {0}", exc), NO)
                 return
