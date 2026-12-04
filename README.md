@@ -138,6 +138,12 @@ As the creator or a moderator you get more:
   - WoW may restrict some calendar saves for add-ons. If saving fails, use **Open in Blizzard calendar** in the editor.
   - Weeks more than a month away from the viewed month are skipped; move to that month and copy again. Invitees may not be copied.
 
+### Inviting to your group (raid time)
+- **Invite accepted players to group (N)** in the detail window invites everyone who **accepted / was confirmed / signed up** into your party or raid in one go. N is how many still need an invite.
+- Skipped: tentative, declined, standby and invited-only players, **your own characters**, and anyone already in your group.
+- Invites go out every 0.3 s. A party holds 5, so after the first 4 the add-on waits until someone joins, **converts the party to a raid**, and sends the rest (up to 90 s of waiting).
+- Works when you are not in a group or are the leader/assistant. Not in combat. Players who are offline or in another group get the usual WoW error.
+
 ### Log scores
 - Used in the detail window's "Avg log" column, the summary average and the per-role averages.
 - Scores **match the event's raid and difficulty** (a mythic event shows mythic logs for that raid).
@@ -409,7 +415,7 @@ On the program's **Mobile** page:
 
 ## Updates (GitHub releases)
 
-New versions are published as *releases* of the GitHub repository **[YJCh0/Warband-Calendar](https://github.com/YJCh0/Warband-Calendar/releases)**. The program checks for the latest release at start and every 6 hours and shows **"New version available · 1.7 → 1.8"** at the top of the window.
+New versions are published as *releases* of the GitHub repository **[YJCh0/Warband-Calendar](https://github.com/YJCh0/Warband-Calendar/releases)**. The program checks for the latest release at start and every 6 hours and shows **"New version available · 1.8 → 1.9"** at the top of the window.
 
 **For users**
 - Using the exe: **Update now** → it downloads the new exe, swaps itself and restarts. Settings, keys and Drive setup stay.
@@ -427,7 +433,7 @@ New versions are published as *releases* of the GitHub repository **[YJCh0/Warba
 
 **Publishing a new version (every time)**
 1. Upload the changed files (**Add file → Upload files**, same locations).
-2. **Releases → Draft a new release** → type a **higher** tag such as `v1.8` under *Choose a tag* → title and notes → **Publish release**.
+2. **Releases → Draft a new release** → type a **higher** tag such as `v1.9` under *Choose a tag* → title and notes → **Publish release**.
 3. The **Actions** tab runs "Release build" (about 5 minutes). Then `WarbandCalendar.exe` and `WarbandCalendar-Companion.zip` are attached to the release. Users are notified only after the exe is attached.
    - The version number comes from the tag and is written into the program and the add-on (`.toc`). No need to edit it in the code.
    - A red ✗ means it failed; click it and capture the error. **Re-run jobs** retries without deleting the release.

@@ -260,6 +260,14 @@ local KO = { -- English -> Korean
     ["Usage: /wcal alert lead 60 10  (alert N minutes before start)"] = "사용법: /wcal alert lead 60 10  (시작 N분 전에 알림)",
     ["Usage: /wcal scale 1.2  (0.6 - 2.0)"] = "사용법: /wcal scale 1.2  (0.6 ~ 2.0)",
     ["Warband Calendar"] = "전투부대 달력",
+    ["Invite accepted players to group (%d)"] = "수락한 사람 공격대 초대 (%d명)",
+    ["Can't send group invites during combat."] = "전투 중에는 공격대 초대를 보낼 수 없어요.",
+    ["Only the group leader or an assistant can invite."] = "파티장이나 부공격대장만 초대할 수 있어요.",
+    ["Everyone who accepted is already in your group."] = "수락한 사람이 모두 이미 그룹에 있어요.",
+    ["Inviting %d accepted player(s) to the group..."] = "수락한 %d명을 그룹에 초대해요...",
+    ["Combat started, so group invites stopped. Press the button again afterwards."] = "전투가 시작돼서 초대를 멈췄어요. 전투가 끝나면 버튼을 다시 눌러 주세요.",
+    ["Group invites sent: %d."] = "그룹 초대를 %d명에게 보냈어요.",
+    ["Nobody has joined yet, so the party can't become a raid. Press the button again once someone joins."] = "아직 아무도 들어오지 않아서 공격대로 바꾸지 못했어요. 누군가 들어온 뒤 버튼을 다시 눌러 주세요.",
     ["Game calendar: |cff6fdc8cWarband|r"] = "게임 달력 버튼: |cff6fdc8c이 애드온|r",
     ["Game calendar: |cffff6060Blizzard|r"] = "게임 달력 버튼: |cffff6060기본 달력|r",
     ["Warband Calendar settings"] = "전투부대 달력 설정",
@@ -1901,7 +1909,7 @@ local function FillDetail(data)
 
     -- window height: grow to show everyone, scroll beyond the screen
     local need = 100 + #list * ROW_H + 24
-    d:SetHeight(math.max(684, math.min(need, MaxDetailHeight())))
+    d:SetHeight(math.max(718, math.min(need, MaxDetailHeight())))
 
     -- response/manage buttons only for the logged-in character's live event
     d.accept:SetShown(data.live)
@@ -1911,6 +1919,7 @@ local function FillDetail(data)
     if d.presetSave then
         d.presetSave:SetShown(#list > 0)
         d.presetInv:SetShown(canEdit and data.live and true or false)
+        PR.UpdateGroupButton()
     end
     d.lock:SetText(data.locked and T("Unlock") or T("Lock"))
 
@@ -3078,7 +3087,90 @@ function PR.BuildDetailButtons()
         ShowMenu(d.presetInv, items, 280)
     end)
 end
-PR.BuildDetailButtons()
+PR.BuildDetailButtons()  -- build the buttons now
+
+-- Raid night: invite everyone who accepted (accepted / confirmed / signed up) into your group.
+-- Your own characters and players already in the group are skipped. A party only holds 5, so
+-- after the first invites it waits for someone to join, turns the party into a raid, then goes on.
+function PR.GroupTargets()
+    local mine, out, seen = PR.Mine(), {}, {}
+    for _, q in ipairs(d.curList or {}) do
+        local full = q.full or q.name
+        local base = string.match(full or "", "^(.-)%-") or full
+        if full and Kind(q.status) == "accept" and not mine[base] and not seen[full] then
+            seen[full] = true
+            local nm = ShortName(full)
+            if not (UnitInRaid(nm) or UnitInParty(nm)) then out[#out + 1] = nm end
+        end
+    end
+    return out
+end
+
+function PR.UpdateGroupButton()
+    if not d.groupInv then return end
+    local n = #PR.GroupTargets()
+    d.groupInv:SetText(string.format(T("Invite accepted players to group (%d)"), n))
+    d.groupInv:SetShown(#(d.curList or {}) > 0)
+    d.groupInv:SetEnabled(n > 0 and not (PR.GI and PR.GI.running))
+end
+
+function PR.GroupInvite()
+    if InCombatLockdown() then Say(T("Can't send group invites during combat.")); return end
+    if IsInGroup() and not (UnitIsGroupLeader("player") or UnitIsGroupAssistant("player")) then
+        Say(T("Only the group leader or an assistant can invite.")); return
+    end
+    local names = PR.GroupTargets()
+    if #names == 0 then Say(T("Everyone who accepted is already in your group.")); return end
+    local invite = (C_PartyInfo and C_PartyInfo.InviteUnit) or InviteUnit
+    local toRaid = (C_PartyInfo and C_PartyInfo.ConvertToRaid) or ConvertToRaid
+    local gi = { running = true, i = 1, sent = 0, wait = 0 }
+    PR.GI = gi
+    PR.UpdateGroupButton()
+    Say(string.format(T("Inviting %d accepted player(s) to the group..."), #names))
+    local function done(msg)
+        gi.running = false
+        if msg then Say(msg) end
+        PR.UpdateGroupButton()
+    end
+    local function step()
+        if not gi.running then return end
+        if InCombatLockdown() then done(T("Combat started, so group invites stopped. Press the button again afterwards.")); return end
+        if gi.i > #names then done(string.format(T("Group invites sent: %d."), gi.sent)); return end
+        if not IsInRaid() then
+            local members = math.max(GetNumGroupMembers(), 1)
+            if gi.sent >= 5 - members then                 -- the party is full of pending invites
+                if IsInGroup() and UnitIsGroupLeader("player") and members > 1 then
+                    pcall(toRaid)                            -- someone joined: become a raid, then continue
+                    gi.sent = 0
+                    C_Timer.After(1, step)
+                    return
+                end
+                gi.wait = gi.wait + 1
+                if gi.wait > 90 then
+                    done(T("Nobody has joined yet, so the party can't become a raid. Press the button again once someone joins."))
+                    return
+                end
+                C_Timer.After(1, step)
+                return
+            end
+        end
+        local name = names[gi.i]
+        gi.i = gi.i + 1
+        if not (UnitInRaid(name) or UnitInParty(name)) then
+            pcall(invite, name)
+            gi.sent = gi.sent + 1
+        end
+        C_Timer.After(0.3, step)
+    end
+    step()
+end
+
+d.groupInv = CreateFrame("Button", nil, d, "UIPanelButtonTemplate")
+d.groupInv:SetSize(364, 28)
+d.groupInv:SetPoint("BOTTOMLEFT", d, "BOTTOMLEFT", 16, 158)
+d.groupInv:SetScript("OnClick", function() PR.GroupInvite() end)
+RegFont(d.groupInv:GetFontString(), 13, "")
+d.groupInv:Hide()
 
 -- preset manager window
 function PR.Build()

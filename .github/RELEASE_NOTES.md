@@ -1,11 +1,9 @@
-## v1.8
+## v1.9
 
-- **Fix:** the program closed right after starting when Windows blocked its port (WinError 10013). It now picks another free port and remembers it.
-- **Fix:** "Start with Windows" didn't work when the program is in a folder with non-English characters.
+- **New:** "Invite accepted players to group" button in the event detail window. Invites everyone who accepted, was confirmed or signed up (not your own characters) and converts the party to a raid automatically.
 
 ---
 
-- **수정:** Windows가 포트를 막으면 프로그램이 켜지자마자 꺼지던 문제 (다른 빈 포트로 자동 전환)
-- **수정:** 한글이 들어간 폴더 경로에서 컴퓨터를 켤 때 자동 실행이 안 되던 문제
+- **새 기능:** 세부 창에 "수락한 사람 공격대 초대" 버튼. 수락·확정·신청한 사람(내 캐릭터 제외)을 한 번에 초대하고 파티를 공격대로 자동 전환해요.
 
-**Downloads:** `WarbandCalendar.exe` (PC program, no Python needed) · `WarbandCalendar-1.8.zip` (WoW add-on only) · `WarbandCalendar-Companion.zip` (everything)
+**Downloads:** `WarbandCalendar.exe` (PC program, no Python needed) · `WarbandCalendar-1.9.zip` (WoW add-on only) · `WarbandCalendar-Companion.zip` (everything)
