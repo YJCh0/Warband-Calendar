@@ -1,6 +1,12 @@
 """Korean translations for the PC program (English source text -> Korean). Generated; edit freely."""
 
 KO = {
+    'Weekly events': '주간 이벤트',
+    'Raid schedule': '공격대 일정',
+    'PvP brawls, bonus events, timewalking': 'PvP 난투, 보너스 이벤트, 시간여행',
+    "Raid opening day, raid reset days, your characters' lockouts ending": '공격대 개방일, 레이드 초기화, 내 캐릭터 귀속 만료',
+    'Darkmoon Faire and holidays': '다크문 축제와 명절 이벤트',
+    'Weeks since the current raid opened, above the calendar': '현재 공격대가 열린 지 몇 주차인지 달력 위에 표시',
     'Festivals': '축제',
     'PvP brawls': 'PvP 난투',
     'Bonus events / Timewalking': '보너스 이벤트·시간여행',

@@ -94,12 +94,15 @@ Copy `1_WoW_AddOn/WarbandCalendar` to `World of Warcraft/_retail_/Interface/AddO
 ### Calendar
 - **Invites of all your characters** merged into one calendar. (Log in on each character at least once.)
 - The event list only holds calendar invites (personal, guild, community).
-- The game calendar's own entries can be shown as **soft colored ribbons** at the top of the days (Settings → Calendar display, each off by default):
-  - **Festivals** (Darkmoon Faire, holidays; one color per festival), **PvP brawls** (red), **Bonus events / Timewalking** (gold), **Raid lockouts** ending that day, for all your characters (violet), **Raid reset days** (gray-blue), **Raid opening day** of the current raid (orange).
+- The game calendar's own entries can be shown as **soft colored ribbons** at the top of the days (Settings → Calendar display, three switches, off by default):
+  - **Festivals**: Darkmoon Faire and holidays (one color per festival).
+  - **Weekly events**: PvP brawls (red), bonus events and timewalking (gold).
+  - **Raid schedule**: the current raid's opening day (orange), raid reset days (gray-blue), and raid lockouts ending that day for all your characters (violet).
   - Multi-day entries run across the days as one ribbon and keep their row; the name is on the first day (and at the start of each week).
   - When several overlap, the ribbons stack. The day's invites move down to make room; the ones that no longer fit are counted in **+N**.
   - Hover a day for the full list (which raids reset, which characters' lockouts end).
-  - These come from the game calendar, so they only show if the game calendar's own filter shows them.
+  - Clicking a day also lists that day's entries at the top of the right panel (hover one for details).
+  - These come from the game calendar. Turning a switch on also turns on the matching filter of the game's own calendar (some, like raid resets, are off there by default), otherwise the game sends nothing to show. A switch only changes something in months that have such entries.
 - **Raid week counter**: above the calendar, e.g. "The Venomous Abyss · Week 16 · day 107" — weeks since the current raid opened in your region (week 1 = the opening week). Current season only. On by default (Settings → Calendar display).
 - The PC program and the phone page show the same ribbons and week counter. They start from the add-on's settings; **PC: Settings → Calendar display**, **phone: ⚙ at the top** change them for that device only.
 - Each day cell shows **time + title**, and below it **your accepted character** (class color).
@@ -227,7 +230,7 @@ While the add-on runs it alerts you with a **chat message + on-screen alert + so
 Open it with the **Settings** button above the calendar, `/wcal config`, or Shift + right-click on the minimap button.
 
 **Calendar display**
-- **Festivals / PvP brawls / Bonus events·Timewalking / Raid lockouts / Raid reset days / Raid opening day**: Show / Hide each (default Hide)
+- **Festivals / Weekly events / Raid schedule**: Show / Hide each (default Hide). Hover a button to see what it covers.
 - **Raid week counter**: Show / Hide (default Show)
 
 **Alerts**
@@ -431,7 +434,7 @@ On the program's **Mobile** page:
 
 ## Updates (GitHub releases)
 
-New versions are published as *releases* of the GitHub repository **[YJCh0/Warband-Calendar](https://github.com/YJCh0/Warband-Calendar/releases)**. The program checks for the latest release at start and every 6 hours and shows **"New version available · 2.1 → 2.2"** at the top of the window.
+New versions are published as *releases* of the GitHub repository **[YJCh0/Warband-Calendar](https://github.com/YJCh0/Warband-Calendar/releases)**. The program checks for the latest release at start and every 6 hours and shows **"New version available · 2.2 → 2.3"** at the top of the window.
 
 **For users**
 - Using the exe: **Update now** → it downloads the new exe, swaps itself and restarts. Settings, keys and Drive setup stay.
@@ -449,7 +452,7 @@ New versions are published as *releases* of the GitHub repository **[YJCh0/Warba
 
 **Publishing a new version (every time)**
 1. Upload the changed files (**Add file → Upload files**, same locations).
-2. **Releases → Draft a new release** → type a **higher** tag such as `v2.2` under *Choose a tag* → title and notes → **Publish release**.
+2. **Releases → Draft a new release** → type a **higher** tag such as `v2.3` under *Choose a tag* → title and notes → **Publish release**.
 3. The **Actions** tab runs "Release build" (about 5 minutes). Then `WarbandCalendar.exe` and `WarbandCalendar-Companion.zip` are attached to the release. Users are notified only after the exe is attached.
    - The version number comes from the tag and is written into the program and the add-on (`.toc`). No need to edit it in the code.
    - A red ✗ means it failed; click it and capture the error. **Re-run jobs** retries without deleting the release.

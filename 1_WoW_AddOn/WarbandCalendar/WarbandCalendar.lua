@@ -323,6 +323,12 @@ local KO = { -- English -> Korean
     ["|cffc9cdd8avg|r"] = "|cffc9cdd8평균|r",
     ["|cffffd100Calendar display|r"] = "|cffffd100달력 표시|r",
     ["Festivals"] = "축제",
+    ["Weekly events"] = "주간 이벤트",
+    ["Raid schedule"] = "공격대 일정",
+    ["PvP brawls, bonus events, timewalking"] = "PvP 난투, 보너스 이벤트, 시간여행",
+    ["Raid opening day, raid reset days, your characters' lockouts ending"] = "공격대 개방일, 레이드 초기화, 내 캐릭터 귀속 만료",
+    ["Darkmoon Faire and holidays"] = "다크문 축제와 명절 이벤트",
+    ["Weeks since the current raid opened, above the calendar"] = "현재 공격대가 열린 지 몇 주차인지 달력 위에 표시",
     ["PvP brawls"] = "PvP 난투",
     ["Bonus events / Timewalking"] = "보너스 이벤트·시간여행",
     ["Raid lockouts"] = "공격대 귀속",
@@ -938,7 +944,23 @@ local f = CreateFrame("Frame", "WarbandCalendarFrame", UIParent, "BasicFrameTemp
 f.HOL_COLORS = { { 0.36, 0.78, 1.00 }, { 1.00, 0.52, 0.76 }, { 0.66, 0.54, 1.00 }, { 0.38, 0.90, 0.62 }, { 0.30, 0.86, 0.86 } }
 f.KIND_COLORS = { brawl = { 1.00, 0.40, 0.36 }, weekly = { 1.00, 0.78, 0.28 }, lock = { 0.84, 0.60, 1.00 }, reset = { 0.62, 0.70, 0.86 },
                   raid = { 1.00, 0.56, 0.20 } }
-f.KIND_SETTING = { fest = "holidays", brawl = "showBrawl", weekly = "showWeekly", lock = "showLock", reset = "showReset", raid = "showRaidOpen" }
+-- four switches in Settings: festivals / weekly events (brawls, bonus events, timewalking) / raid schedule (opening, resets, lockouts)
+f.KIND_SETTING = { fest = "holidays", brawl = "showWeekly", weekly = "showWeekly", lock = "showRaid", reset = "showRaid", raid = "showRaid" }
+-- the game calendar's own filters for each switch: turned on with it, otherwise the game sends nothing to show
+f.KIND_CVARS = { holidays = { "calendarShowHolidays", "calendarShowDarkmoon" },
+                 showWeekly = { "calendarShowWeeklyHolidays", "calendarShowBattlegrounds" },
+                 showRaid = { "calendarShowLockouts", "calendarShowResets" } }
+function f.EnableGameFilters(key)
+    local changed
+    for _, cv in ipairs(f.KIND_CVARS[key] or {}) do
+        local ok, cur = pcall(GetCVar, cv)
+        if ok and cur ~= nil and cur ~= "1" then
+            if pcall(SetCVar, cv, "1") then changed = true end
+        end
+    end
+    -- ask the game for the calendar again so the new entries come in (CALENDAR_UPDATE_EVENT_LIST → snapshot)
+    if changed and C_Calendar and C_Calendar.OpenCalendar then pcall(C_Calendar.OpenCalendar) end
+end
 
 -- current season only (previous seasons are left out on purpose). us = the opening day in the Americas;
 -- every region opens with its own weekly reset: Europe one day later, Korea/Taiwan two days later.
@@ -1405,8 +1427,52 @@ panelTitle:SetWidth(PANEL_W - 132); panelTitle:SetWordWrap(false)
     f.upEmpty:SetText(T("|cff9a9aa8No events in this period|r")); f.upEmpty:Hide()
 
     -- selected day: stack cards of different heights, only above the note box. returns how many were shown
-    function f.RenderDay(list, selKey2)
+    -- the game calendar's own entries on the selected day (festivals, weekly events, raid schedule), above its events
+    f.itemRows = {}
+    function f.RenderDayItems(items, y)
+        items = items or {}
+        for i = 1, math.max(#items, #f.itemRows) do
+            local it, r = items[i], f.itemRows[i]
+            if it then
+                if not r then
+                    r = CreateFrame("Frame", nil, f)
+                    r:SetSize(PANEL_W, 20)
+                    r.bg = r:CreateTexture(nil, "BACKGROUND"); r.bg:SetAllPoints()
+                    r.bar = r:CreateTexture(nil, "ARTWORK")
+                    r.bar:SetPoint("TOPLEFT"); r.bar:SetPoint("BOTTOMLEFT"); r.bar:SetWidth(3)
+                    r.text = FS(r, 12, "LEFT"); r.text:SetPoint("LEFT", 9, 0)
+                    r.text:SetWidth(PANEL_W - 14); r.text:SetWordWrap(false)
+                    r:EnableMouse(true)
+                    r:SetScript("OnEnter", function(self)
+                        local t = self.it
+                        if not t then return end
+                        GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+                        GameTooltip:AddLine(t.label, 0.6 + t.col[1] * 0.4, 0.6 + t.col[2] * 0.4, 0.6 + t.col[3] * 0.4)
+                        for _, l in ipairs(t.tip or {}) do GameTooltip:AddLine(l, 1, 1, 1) end
+                        GameTooltip:Show()
+                    end)
+                    r:SetScript("OnLeave", function() GameTooltip:Hide() end)
+                    f.itemRows[i] = r
+                end
+                local c = it.col
+                r.it = it
+                r.bg:SetColorTexture(c[1], c[2], c[3], 0.16)
+                r.bar:SetColorTexture(c[1], c[2], c[3], 0.95)
+                r.text:SetTextColor(0.6 + c[1] * 0.4, 0.6 + c[2] * 0.4, 0.6 + c[3] * 0.4)
+                r.text:SetText(it.label .. ((it.tip and #it.tip > 0) and ("  |cff9a9aa8" .. table.concat(it.tip, ", ") .. "|r") or ""))
+                r:ClearAllPoints(); r:SetPoint("TOPLEFT", f, "TOPLEFT", PANEL_X, y)
+                r:Show()
+                y = y - 23
+            elseif r then
+                r.it = nil; r:Hide()
+            end
+        end
+        return y
+    end
+
+    function f.RenderDay(list, selKey2, items)
         local y, shown = LIST_Y, 0
+        y = f.RenderDayItems(items, y)
         for j, r in ipairs(f.dayRows) do
             local ev = list[j]
             if ev then
@@ -1649,10 +1715,11 @@ function Refresh()
     f.upSF:SetShown(upcoming)
     if upcoming then
         for _, r in ipairs(f.dayRows) do r.ev = nil; r:Hide() end
+        f.RenderDayItems(nil)
         f.RenderUpcoming(list)
     else
         f.upMore:Hide(); f.upEmpty:Hide()
-        local shown = f.RenderDay(list, selKey)
+        local shown = f.RenderDay(list, selKey, selDay and f.DayItems(viewYear, viewMonth, selDay) or nil)
         for j = 1, shown do if list[j].key == selKey then selEv = list[j] end end
         if #list > shown then
             panelTitle:SetText(string.format(T("%d/%d  |cffff9f1a+%d|r"), viewMonth, selDay, #list - shown))
@@ -4199,7 +4266,7 @@ AddFont(T("Damage numbers"), DAMAGE_TEXT_FONT)
 AddFont(T("Nameplates"), NAMEPLATE_FONT)
 
 S = CreateFrame("Frame", "WarbandCalendarSettings", UIParent, "BasicFrameTemplateWithInset")
-S:SetSize(840, 1022)
+S:SetSize(840, 990)
 S:SetPoint("CENTER", 0, 30)
 S:SetFrameStrata("DIALOG")
 S:SetMovable(true); S:EnableMouse(true); S:SetClampedToScreen(true)
@@ -4547,26 +4614,31 @@ SButton(T("Open preset manager"), 24, -798, 170, function() PR.OpenManager() end
 SLabel(T("|cffffd100Calendar display|r"), 24, -834, 16)
 -- the game's own entries, each on/off (all off by default)
 S.kindBtns = {}
-for i, k in ipairs({ { "holidays", T("Festivals") }, { "showBrawl", T("PvP brawls") }, { "showWeekly", T("Bonus events / Timewalking") },
-                     { "showLock", T("Raid lockouts") }, { "showReset", T("Raid reset days") }, { "showRaidOpen", T("Raid opening day") },
-                     { "raidWeek", T("Raid week counter"), true } }) do
+for i, k in ipairs({ { "holidays", T("Festivals") }, { "showWeekly", T("Weekly events") },
+                     { "showRaid", T("Raid schedule") }, { "raidWeek", T("Raid week counter"), true } }) do
     local key, label, defaultOn = k[1], k[2], k[3]
-    local b = SButton("", 24 + ((i - 1) % 3) * 264, -862 - math.floor((i - 1) / 3) * 32, 256, function()
+    local b = SButton("", 24 + ((i - 1) % 2) * 396, -862 - math.floor((i - 1) / 2) * 32, 388, function()
         if defaultOn then -- on unless turned off
             if DB.settings[key] == false then DB.settings[key] = nil else DB.settings[key] = false end
         else
             DB.settings[key] = not DB.settings[key] or nil
+            if DB.settings[key] then f.EnableGameFilters(key) end
         end
         S.Refresh()
         if f:IsShown() then Refresh() end
     end)
     b.key, b.label, b.defaultOn = key, label, defaultOn
+    b:SetScript("OnEnter", function(self)
+        if not self.tip then return end
+        GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:AddLine(self.tip, 1, 1, 1, true); GameTooltip:Show()
+    end)
+    b:SetScript("OnLeave", function() GameTooltip:Hide() end)
     S.kindBtns[#S.kindBtns + 1] = b
 end
 
-SButton(T("Reset to defaults"), 24, -976, 170, ResetSettings)
+SButton(T("Reset to defaults"), 24, -944, 170, ResetSettings)
 -- language: auto (game client) -> 한국어 -> English; applies after /reload
-S.langBtn = SButton("", 210, -976, 250, function()
+S.langBtn = SButton("", 210, -944, 250, function()
     local cur = DB.settings.lang
     DB.settings.lang = (cur == nil and "ko") or (cur == "ko" and "en") or nil
     S.Refresh()
@@ -4579,11 +4651,11 @@ StaticPopupDialogs["WARBANDCAL_RELOAD"] = {
     timeout = 0, whileDead = true, hideOnEscape = true,
 }
 -- the game's own calendar button (minimap clock / keybind) opens Warband Calendar instead
-S.replaceBtn = SButton("", 468, -976, 214, function()
+S.replaceBtn = SButton("", 468, -944, 214, function()
     if DB.settings.replaceCal == false then DB.settings.replaceCal = nil else DB.settings.replaceCal = false end
     S.Refresh()
 end)
-SButton(T("Close"), 690, -976, 120, function() S:Hide() end)
+SButton(T("Close"), 690, -944, 120, function() S:Hide() end)
 
 function S.Refresh()
     if not DB then return end
@@ -4609,6 +4681,10 @@ function S.Refresh()
     for _, b in ipairs(S.kindBtns) do
         local on = b.defaultOn and (DB.settings[b.key] ~= false) or (not b.defaultOn and DB.settings[b.key])
         b:SetText(b.label .. ": " .. (on and T("|cff4ee88aShow|r") or T("|cffff6060Hide|r")))
+        b.tip = b.key == "showWeekly" and T("PvP brawls, bonus events, timewalking")
+            or b.key == "showRaid" and T("Raid opening day, raid reset days, your characters' lockouts ending")
+            or b.key == "holidays" and T("Darkmoon Faire and holidays")
+            or T("Weeks since the current raid opened, above the calendar")
     end
     S.replaceBtn:SetText(DB.settings.replaceCal == false and T("Game calendar: |cffff6060Blizzard|r") or T("Game calendar: |cff4ee88aWarband|r"))
     local l = DB.settings.lang
@@ -4617,7 +4693,7 @@ function S.Refresh()
 end
 S:SetScript("OnShow", function()
     local h = UIParent:GetHeight() or 1080
-    S:SetScale(math.min(1, (h * 0.96) / 1022)) -- shrink the window on short screens so everything fits
+    S:SetScale(math.min(1, (h * 0.96) / 990)) -- shrink the window on short screens so everything fits
     S.Refresh()
 end)
 end -- BuildSettings

@@ -15,17 +15,22 @@ SEASON = [
 ]
 REGION_SHIFT = {"us": 0, "eu": 1, "kr": 2, "tw": 2, "cn": 2}
 
-KINDS = ("fest", "brawl", "weekly", "lock", "reset", "raid")
-# add-on setting name for each kind (all off by default) + the week counter (on by default)
-KIND_SETTING = {"fest": "holidays", "brawl": "showBrawl", "weekly": "showWeekly", "lock": "showLock",
-                "reset": "showReset", "raid": "showRaidOpen"}
+# entries are grouped into three switches (+ the week counter), same as the add-on's Settings
+GROUPS = ("fest", "weekly", "raid")
+GROUP_OF = {"fest": "fest", "brawl": "weekly", "weekly": "weekly", "lock": "raid", "reset": "raid", "raid": "raid"}
+GROUP_SETTING = {"fest": "holidays", "weekly": "showWeekly", "raid": "showRaid"}   # add-on setting names (off by default)
 FEST_COLORS = ["#5cc7ff", "#ff85c2", "#a98aff", "#61e69e", "#4ddbdb"]
 KIND_COLORS = {"brawl": "#ff665c", "weekly": "#ffc747", "lock": "#d699ff", "reset": "#9eb3db", "raid": "#ff8f33"}
 
 
-def kind_label(kind):
-    return {"fest": T("Festivals"), "brawl": T("PvP brawls"), "weekly": T("Bonus events / Timewalking"),
-            "lock": T("Raid lockouts"), "reset": T("Raid reset days"), "raid": T("Raid opening day")}[kind]
+def group_label(g):
+    return {"fest": T("Festivals"), "weekly": T("Weekly events"), "raid": T("Raid schedule"), "week": T("Raid week counter")}[g]
+
+
+def group_hint(g):
+    return {"fest": T("Darkmoon Faire and holidays"), "weekly": T("PvP brawls, bonus events, timewalking"),
+            "raid": T("Raid opening day, raid reset days, your characters' lockouts ending"),
+            "week": T("Weeks since the current raid opened, above the calendar")}[g]
 
 
 def fest_color(title):
@@ -73,7 +78,7 @@ def _lst(v):
 
 
 def day_items(db, region):
-    """{date: [{key, label, kind, s, color, tip}]} for every kind (the clients filter by their own settings)"""
+    """{date: [{key, label, kind, group, s, color, tip}]} for every kind (the clients filter by group with their own settings)"""
     out = {}
     for dk, hs in (db.get("holidays") or {}).items():
         resets = []
@@ -110,13 +115,16 @@ def day_items(db, region):
         if not any(it["kind"] == "raid" for it in out.get(dk, [])):
             out.setdefault(dk, []).append({"key": "raid:" + r["name"], "label": T("{0} opens", T(r["name"])), "kind": "raid",
                                            "s": "", "color": KIND_COLORS["raid"]})
+    for lst in out.values():
+        for it in lst:
+            it["group"] = GROUP_OF[it["kind"]]
     return out
 
 
 def addon_display(db):
     """the add-on's own display settings (the PC program and phone start from these)"""
     s = db.get("settings") or {}
-    d = {k: bool(s.get(v)) for k, v in KIND_SETTING.items()}
+    d = {g: bool(s.get(v)) for g, v in GROUP_SETTING.items()}
     d["week"] = s.get("raidWeek") is not False
     return d
 

@@ -413,10 +413,12 @@ class MainWindow:
                    9, MUTED, wraplength=640).pack(fill="x", pady=(0, 6))
         grid = tk.Frame(b, bg=CARD); grid.pack(fill="x")
         self.t_disp = {}
-        for i, k in enumerate(list(season.KINDS) + ["week"]):
-            cell = tk.Frame(grid, bg=CARD); cell.grid(row=i // 2, column=i % 2, sticky="ew", padx=(0, 16), pady=2)
+        for i, k in enumerate(list(season.GROUPS) + ["week"]):
+            cell = tk.Frame(grid, bg=CARD); cell.grid(row=i // 2, column=i % 2, sticky="ew", padx=(0, 16), pady=3)
             grid.columnconfigure(i % 2, weight=1, uniform="d")
-            self.label(cell, season.kind_label(k) if k != "week" else T("Raid week counter"), 10).pack(side="left")
+            tx = tk.Frame(cell, bg=CARD); tx.pack(side="left", fill="x", expand=True)
+            self.label(tx, season.group_label(k), 10, FG, True).pack(fill="x")
+            self.label(tx, season.group_hint(k), 9, MUTED).pack(fill="x")
             tg = Toggle(cell, lambda on, kk=k: self.set_display(kk, on)); tg.pack(side="right")
             self.t_disp[k] = tg
         b = self.card(page)

@@ -356,7 +356,7 @@ class CalendarPage:
 
     def day_items(self):
         items = (self.data or {}).get("dayItems") or {}
-        return {dk: [it for it in lst if self.disp(it["kind"])] for dk, lst in items.items()}
+        return {dk: [it for it in lst if self.disp(it.get("group") or season.GROUP_OF.get(it["kind"], "fest"))] for dk, lst in items.items()}
 
     def _tip(self, widget, lines):
         """small hover tooltip: [(text, color)]"""
@@ -601,6 +601,7 @@ class CalendarPage:
         self.L(head, T("{2} {0}/{1}", m, d, WD[wd_of(datetime(y, m, d))]), 15, FG, True).pack(side="left")
         if lab:
             tk.Label(head, text=lab, font=self.F(9, True), bg="#2b3358", fg=GOLD, padx=8, pady=1).pack(side="left", padx=8, pady=(3, 0))
+        self._day_entries(box, dk)
         evs = [e for e in self.events() if e["date"] == dk]
         if not evs:
             self.L(box, T("No events on this day"), 10, MUTED).pack(fill="x", pady=(0, 4))
@@ -721,11 +722,30 @@ class CalendarPage:
             w.bind("<Button-1>", lambda e, key=ev["key"]: self.open_event(key))
 
     # ------------------------------------------------------------------ details
+    def _day_entries(self, box, dk, compact=False):
+        """the game calendar's own entries on this day (festivals, brawls, lockouts...) — same switches as the ribbons"""
+        for it in self.day_items().get(dk, []):
+            row = tk.Frame(box, bg=blend(it["color"], PANEL, 0.18))
+            row.pack(fill="x", pady=(0, 3), padx=(0, 6))
+            tk.Frame(row, bg=it["color"], width=3).pack(side="left", fill="y")
+            txt = tk.Frame(row, bg=row["bg"]); txt.pack(side="left", fill="x", expand=True, padx=8, pady=2 if compact else 3)
+            tip = it.get("tip") or []
+            if compact:
+                text = it["label"] + (f"  ·  {', '.join(tip)}" if tip else "")
+                tk.Label(txt, text=shorten(text, 60), font=self.F(9, True), bg=row["bg"], fg=blend(it["color"], "#ffffff", 0.6), anchor="w").pack(fill="x")
+                continue
+            tk.Label(txt, text=it["label"], font=self.F(10, True), bg=row["bg"], fg=blend(it["color"], "#ffffff", 0.6), anchor="w").pack(fill="x")
+            for l in tip:
+                tk.Label(txt, text=l, font=self.F(9), bg=row["bg"], fg=MUTED, anchor="w").pack(fill="x")
+
     def _detail(self, box, ev):
         name, col = DIFF.get(ev.get("diff"), (None, UNKNOWN))
         back = tk.Label(box, text=T("‹  Back to list"), font=self.F(10), bg=PANEL, fg=ACC, cursor="hand2")
         back.pack(anchor="w")
         back.bind("<Button-1>", lambda e: (setattr(self, "detail_key", None), self.render_side()))
+        if self.day_items().get(ev["date"]):
+            tk.Frame(box, bg=PANEL, height=6).pack(fill="x")
+            self._day_entries(box, ev["date"], compact=True)  # the day's festivals etc. above the event
         tk.Frame(box, bg=col, height=3).pack(fill="x", pady=(8, 10), padx=(0, 6))
         self.L(box, ev["title"], 16, KINDC[self.my_kind(ev)], True, wraplength=380).pack(fill="x")
         r = tk.Frame(box, bg=PANEL)
