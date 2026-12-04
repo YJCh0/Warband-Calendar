@@ -697,8 +697,9 @@ local function SnapshotMonth(char, offset, isMe)
                 -- the game's own festivals (same for every character): kept apart, shown only when turned on
                 hol[day] = hol[day] or {}
                 local dup
-                for _, t in ipairs(hol[day]) do if t == ev.title then dup = true end end
-                if not dup then tinsert(hol[day], ev.title) end
+                for _, h in ipairs(hol[day]) do if h.t == ev.title then dup = true end end
+                -- seq: START / ONGOING / END (multi-day festivals are drawn as one ribbon across the days)
+                if not dup then tinsert(hol[day], { t = ev.title, s = ev.sequenceType }) end
             end
             if ev and ALLOWED[ev.calendarType] and ev.startTime then
                 local title = ev.title or ""
@@ -909,11 +910,21 @@ end
 -- Main frame
 ---------------------------------------------------------------------
 local f = CreateFrame("Frame", "WarbandCalendarFrame", UIParent, "BasicFrameTemplateWithInset")
--- the game's festivals on a day, as text (nil when turned off or none). Setting: DB.settings.holidays
+-- the game's festival on a day: first { t = title, s = sequence }, count (nil when turned off or none). Setting: DB.settings.holidays
 function f.Holidays(y, m, d)
     if not (DB and DB.settings.holidays and DB.holidays) then return nil end
     local h = DB.holidays[DateKey(y, m, d)]
-    return (h and #h > 0) and table.concat(h, ", ") or nil
+    if not (h and h[1]) then return nil end
+    local first = h[1]
+    if type(first) == "string" then first = { t = first } end -- saved by 2.1
+    return first, #h
+end
+-- one soft color per festival (picked from its name, so the same festival keeps its color)
+f.HOL_COLORS = { { 0.36, 0.78, 1.00 }, { 1.00, 0.52, 0.76 }, { 1.00, 0.78, 0.28 }, { 0.66, 0.54, 1.00 }, { 0.38, 0.90, 0.62 } }
+function f.HolidayColor(title)
+    local n = 0
+    for i = 1, #title do n = (n * 31 + string.byte(title, i)) % 997 end
+    return f.HOL_COLORS[n % #f.HOL_COLORS + 1]
 end
 
 f:SetSize(FRAME_W, FRAME_H)
@@ -1019,9 +1030,12 @@ for i = 1, 42 do
     c.num:SetTextColor(1, 0.82, 0)
     c.more = FS(c, 13, "RIGHT")
     c.more:SetPoint("TOPRIGHT", -5, -4)
-    c.hol = FS(c, 10, "LEFT") -- the game's festival (option)
-    c.hol:SetPoint("TOPLEFT", 26, -6); c.hol:SetWordWrap(false)
-    c.hol:SetTextColor(0.55, 0.85, 1)
+    -- the game's festival (option): a soft ribbon behind the date row; multi-day festivals run across the days
+    c.holBar = c:CreateTexture(nil, "BORDER", nil, 1); c.holBar:Hide()
+    c.holCap = c:CreateTexture(nil, "BORDER", nil, 2); c.holCap:SetWidth(3); c.holCap:Hide() -- accent on the first day
+    c.hol = FS(c, 10, "LEFT")
+    c.hol:SetPoint("TOPLEFT", 24, -6); c.hol:SetWordWrap(false)
+    c.col = col
 
     c.slots = {}
     for j = 1, 2 do
@@ -1379,8 +1393,28 @@ function Refresh()
                 end
             end
             c.more:SetText(#list > 2 and ("+" .. (#list - 2)) or "")
-            c.hol:SetWidth(CELL_W - (#list > 2 and 56 or 34))
-            c.hol:SetText(f.Holidays(viewYear, viewMonth, day) or "")
+            local h, hn = f.Holidays(viewYear, viewMonth, day)
+            if h then
+                local hc = f.HolidayColor(h.t or "")
+                local first = h.s ~= "ONGOING" and h.s ~= "END"
+                local last = h.s ~= "ONGOING" and h.s ~= "START"
+                c.holBar:ClearAllPoints()
+                c.holBar:SetPoint("TOPLEFT", c, "TOPLEFT", first and 2 or 0, -3)
+                c.holBar:SetPoint("BOTTOMRIGHT", c, "TOPRIGHT", (last or c.col == 6) and -2 or 3, -19) -- +3 bridges the gap to the next day
+                c.holBar:SetColorTexture(hc[1], hc[2], hc[3], 0.26)
+                c.holBar:Show()
+                c.holCap:ClearAllPoints()
+                c.holCap:SetPoint("TOPLEFT", c.holBar, "TOPLEFT"); c.holCap:SetPoint("BOTTOMLEFT", c.holBar, "BOTTOMLEFT")
+                c.holCap:SetColorTexture(hc[1], hc[2], hc[3], 0.95)
+                c.holCap:SetShown(first)
+                -- the name on the first day, and again at the start of each week row / month
+                local named = first or c.col == 0 or day == 1
+                c.hol:SetWidth(CELL_W - (#list > 2 and 52 or 30))
+                c.hol:SetTextColor(0.55 + hc[1] * 0.45, 0.55 + hc[2] * 0.45, 0.55 + hc[3] * 0.45)
+                c.hol:SetText(named and ((h.t or "") .. ((hn or 1) > 1 and (" +" .. (hn - 1)) or "")) or "")
+            else
+                c.holBar:Hide(); c.holCap:Hide(); c.hol:SetText("")
+            end
         end
     end
 
@@ -4318,11 +4352,6 @@ S.holBtn = SButton("", 24, -862, 300, function()
     S.Refresh()
     if f:IsShown() then Refresh() end
 end)
-S.foldBtn = SButton("", 332, -862, 330, function()
-    DB.settings.sumOpen = not DB.settings.sumOpen or nil
-    S.Refresh()
-    if d.ApplyFold then d.ApplyFold() end
-end)
 
 SButton(T("Reset to defaults"), 24, -906, 170, ResetSettings)
 -- language: auto (game client) -> 한국어 -> English; applies after /reload
@@ -4367,7 +4396,6 @@ function S.Refresh()
         b:SetText(DB.settings[b.key] == false and b.offText or b.onText)
     end
     S.holBtn:SetText(DB.settings.holidays and T("WoW festivals on the calendar: |cff4ee88aShow|r") or T("WoW festivals on the calendar: |cffff6060Hide|r"))
-    S.foldBtn:SetText(DB.settings.sumOpen and T("Log details in event window: |cff4ee88aOpen|r") or T("Log details in event window: |cffffd100Folded|r"))
     S.replaceBtn:SetText(DB.settings.replaceCal == false and T("Game calendar: |cffff6060Blizzard|r") or T("Game calendar: |cff4ee88aWarband|r"))
     local l = DB.settings.lang
     S.langBtn:SetText("Language / 언어: " .. ((l == "ko" and "한국어") or (l == "en" and "English")

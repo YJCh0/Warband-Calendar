@@ -94,7 +94,7 @@ Copy `1_WoW_AddOn/WarbandCalendar` to `World of Warcraft/_retail_/Interface/AddO
 ### Calendar
 - **Invites of all your characters** merged into one calendar. (Log in on each character at least once.)
 - **Built-in WoW events** such as raid resets are hidden. Only calendar invites (personal, guild, community) show.
-- **WoW festivals** (Darkmoon Faire, holidays) can be shown as a small blue name in each day: **Settings → Calendar display → WoW festivals on the calendar** (off by default).
+- **WoW festivals** (Darkmoon Faire, holidays) can be shown as a soft colored ribbon along the top of the days (one color per festival, running across multi-day festivals, name on the first day): **Settings → Calendar display → WoW festivals on the calendar** (off by default).
 - Each day cell shows **time + title**, and below it **your accepted character** (class color).
 - **Events with the same day, time and title** are kept **apart** by event ID. Same titles get numbers like `Mythic #1`, `Mythic #2`. (The same event seen by different characters is merged.) If **each event shows up twice per character**, type `/wcal merge` (events with the same title and time are merged).
 - **Overlap warning**: two or more events at the same time get an orange `Overlap` in the day cell, `[Overlap]` in the list and `N more event(s) at the same time` in the detail window. Saving an event at a time that is already taken asks first, and **events you accepted / are tentative for that overlap** trigger an alert.
@@ -113,7 +113,7 @@ Two tabs at the top of the panel.
   - count per response (accepted / tentative / declined / no reply)
   - **target size**: mythic 20, heroic/normal 30 → "Short N / Full / Over N"
   - **class icons** for all 13 classes, like the game's calendar: classes with accepted players in color with a count, missing classes in gray. Hover an icon for the names. On the right: **Missing classes N** (raids).
-  - **[+] Log details** folds out the **average log score** and **average per role (tank/healer/dps)**. Folded by default; the choice is remembered (also in Settings → Calendar display).
+  - **[+] Log details** folds out the **average log score** and **average per role (tank/healer/dps)**. Folded by default; the choice is remembered.
 - **Top right**: the **log basis** (which raid/difficulty the scores use) and the **`Set basis`** button. See [Log scores](#log-scores) below.
 - **Right**: **every** invitee (scrolls when long) — name | avg log | status (accepted green / tentative orange / declined red)
   - Grouped like the phone page: **Tank (blue) / Healer (green) / DPS (red) / Unknown role**. Each group header shows how many accepted and the accepted players' average log. Roles need log data.
@@ -221,7 +221,6 @@ Open it with the **Settings** button above the calendar, `/wcal config`, or Shif
 
 **Calendar display**
 - **WoW festivals on the calendar**: Show / Hide (default Hide)
-- **Log details in event window**: Open / Folded (default Folded)
 
 **Alerts**
 - alerts on/off
