@@ -133,16 +133,20 @@ As the creator or a moderator you get more:
   - **Load preset** fills the invite list from a saved raid preset, and if the preset has an **event template**, also the title, raid, difficulty, time and description. See [Raid presets](#raid-presets).
 - **Edit event**: "Edit event" in the detail window changes the same fields. **After saving you are back in that event's details.**
 - **Invite players**: type several names (comma-separated) below the detail window and press "Invite". The calendar handles one action at a time, so invites go out one by one. The Blizzard calendar doesn't need to be open.
-- **Delete event**: your own events are deleted for everyone; invites are only removed from your calendar.
+- **Delete event**: your own events are deleted for everyone.
 - **Copy weekly**: copies the open event to the same weekday and time for the next N weeks (1-12). The calendar can't create events back to back, so **each week waits for the previous one**. Failed weeks are reported, and pressing "Copy weekly" again **resumes from the failed week**. Afterwards the first copy's details open.
   - WoW may restrict some calendar saves for add-ons. If saving fails, use **Open in Blizzard calendar** in the editor.
   - Weeks more than a month away from the viewed month are skipped; move to that month and copy again. Invitees may not be copied.
+
+### Leaving an event you were invited to
+- If you were invited by mistake (or just want it gone), **Leave event** at the bottom of the detail window removes it **from your calendar only**. The event itself stays, and so does everyone else's invite. It asks first.
+- Only the creator sees **Delete event**, which deletes it for everyone. Moderators also get **Leave event**.
 
 ### Inviting to your group (raid time)
 - **Invite accepted players to group (N)** in the detail window (**event creator or moderator only**, like the other management buttons) invites everyone who **accepted / was confirmed / signed up** into your party or raid in one go. N is how many still need an invite.
 - Skipped: tentative, declined, standby and invited-only players, **your own characters**, and anyone already in your group.
 - Invites go out every 0.3 s. A party holds 5, so after the first 4 the add-on waits until someone joins, **converts the party to a raid**, and sends the rest (up to 90 s of waiting).
-- Works when you are not in a group or are the leader/assistant. Not in combat. Players who are offline or in another group get the usual WoW error.
+- Only the event's **creator or a moderator** (anyone who can invite on the calendar) sees this button. Works when you are not in a group or are the leader/assistant. Not in combat. Players who are offline or in another group get the usual WoW error.
 
 ### Log scores
 - Used in the detail window's "Avg log" column, the summary average and the per-role averages.
@@ -175,7 +179,7 @@ The game's own calendar button (the clock/calendar on the minimap, or the calend
 
 1. Open it with `/wcal` or the minimap button.
 2. `<` `>` change the month, `Today` jumps to today.
-3. Click a day to list its events on the right, with the **top event already selected** (also from the Upcoming tab; `(+N)` at the top when there are many).
+3. Click a day to list its events on the right; the **top event is selected and its detail window opens** (also from the Upcoming tab; `(+N)` at the top when there are many). Days without events close the detail window.
 4. Click an event to open its details.
 5. **Accept / Tentative / Decline** update the screen immediately. If the server doesn't seem to take it, a chat message tells you.
 6. **Alerts: On/Off** and **Settings** at the top toggle alerts and open the settings window.
@@ -334,7 +338,7 @@ Press **Sync now** to fetch right away.
 
 The **📅 Calendar** page shows the add-on's saved events without starting the game (same content as the mobile page).
 - Left: month grid. Each cell shows `21:00 Title` (stripe = difficulty, text color = my response); days that need a reply get an orange dot.
-- Right: the selected day's events and the **Upcoming** list. Click a title for details (my characters' responses, notes, raid size vs. target, average log, invitees grouped by tank/healer/dps, missing classes).
+- Right: clicking a day opens **its top event's details** ("‹ Back to list" shows the whole day and the **Upcoming** list). Click a title for details (my characters' responses, notes, raid size vs. target, average log, invitees grouped by tank/healer/dps, missing classes).
 - At the top: **pick a character**, **Needs reply only**, month navigation.
 - **Copy who hasn't replied / Copy accepted list** below the details produce text ready for Discord.
 - It refreshes within seconds after you log out or `/reload`.

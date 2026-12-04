@@ -350,7 +350,9 @@ class CalendarPage:
         self.render()
 
     def pick_day(self, dk):
-        self.sel, self.detail_key = dk, None
+        """clicking a day opens its top (earliest) event; "Back to list" shows the whole day"""
+        top = next((e for e in self.events() if e["date"] == dk), None)
+        self.sel, self.detail_key, self.roster_filter = dk, (top["key"] if top else None), "all"
         self.render()
 
     def open_event(self, key):

@@ -172,7 +172,10 @@ local KO = { -- English -> Korean
     ["Normal"] = "일반",
     ["Not signed up"] = "미신청",
     ["Not supported by this client: "] = "이 클라이언트에서는 지원하지 않는 기능이에요: ",
-    ["Not your event, so it was only removed from your calendar."] = "내가 만든 일정이 아니라서 내 달력에서만 제거했어요.",
+    ["You left the event. It was removed from your calendar only; it stays for everyone else."] = "일정에서 빠졌어요. 내 달력에서만 사라지고, 다른 사람들의 일정은 그대로예요.",
+    ["Leave this event?\n%s\n\nIt is removed from your calendar only. The event stays for everyone else."] = "이 일정에서 빠질까요?\n%s\n\n내 달력에서만 사라지고, 다른 사람들의 일정은 그대로 남아요.",
+    ["Leave"] = "빠지기",
+    ["|cfff07272Leave event|r"] = "|cfff07272일정에서 빠지기|r",
     ["Note deleted."] = "메모를 삭제했어요.",
     ["Note saved."] = "메모를 저장했어요.",
     ["Off"] = "끔",
@@ -1012,8 +1015,13 @@ for i = 1, 42 do
         c.slots[j] = s
     end
 
-    -- clicking a day shows that day (even from the Upcoming tab) with its top event selected
-    c:SetScript("OnClick", function(self) selDay = self.day; selKey = nil; f.panelMode = "day"; Refresh() end)
+    -- clicking a day shows that day (even from the Upcoming tab) and opens its top event
+    c:SetScript("OnClick", function(self)
+        selDay = self.day; selKey = nil; f.panelMode = "day"; Refresh()
+        local top = selDay and GetDay(viewYear, viewMonth, selDay)[1]
+        local det = WarbandCalendarDetail -- the detail window is created further down
+        if top then OpenDetail(top) elseif det and det:IsShown() then det:Hide() end
+    end)
     cells[i] = c
 end
 
@@ -1918,6 +1926,14 @@ local function FillDetail(data)
     d.decline:SetShown(data.live)
     d.tent:SetShown(data.live and data.ctype == "PLAYER")
     for _, w in ipairs(d.mgr) do w:SetShown(canEdit) end
+    -- delete (creator) or leave (invitee): the event stays for everyone else when you are not its creator
+    d.canRemove = false
+    if data.live and currentLive then
+        local okc, c = pcall(C_Calendar.ContextMenuEventCanRemove, 0, currentLive.day, currentLive.index)
+        d.canRemove = okc and c and true or false
+    end
+    d.delete:SetText(d.canRemove and T("|cfff07272Delete event|r") or T("|cfff07272Leave event|r"))
+    d.delete:SetShown(data.live and (canEdit or not d.canRemove) and true or false)
     if d.presetSave then
         d.presetSave:SetShown(#list > 0)
         d.presetInv:SetShown(canEdit and data.live and true or false)
@@ -2067,7 +2083,7 @@ eb:SetScript("OnEnterPressed", function(self) DoInvite(); self:ClearFocus() end)
 d.invite = MakeBtn(T("Invite"), 132, 56, DoInvite, 52); d.mgr[#d.mgr + 1] = d.invite
 d.lock = MakeBtn(T("Lock"), 192, 80, function() d.ToggleLock() end, 52); d.mgr[#d.mgr + 1] = d.lock
 d.delete = MakeBtn(T("|cfff07272Delete event|r"), 276, 104, function()
-    StaticPopup_Show("WARBANDCAL_DELETE", (currentEv and currentEv.title) or "")
+    StaticPopup_Show(d.canRemove and "WARBANDCAL_DELETE" or "WARBANDCAL_LEAVE", (currentEv and currentEv.title) or "")
 end, 52); d.mgr[#d.mgr + 1] = d.delete
 
 d.edit = MakeBtn(T("Edit event"), 16, 96, function() d.OpenEditor("edit") end, 88)
@@ -2089,6 +2105,15 @@ d.mgr[#d.mgr + 1] = d.copy
 StaticPopupDialogs["WARBANDCAL_DELETE"] = {
     text = T("Delete this event?\n%s"),
     button1 = T("Delete"), button2 = T("Cancel"),
+    OnAccept = function()
+        d.DeleteCurrent()
+    end,
+    timeout = 0, whileDead = true, hideOnEscape = true,
+}
+
+StaticPopupDialogs["WARBANDCAL_LEAVE"] = {
+    text = T("Leave this event?\n%s\n\nIt is removed from your calendar only. The event stays for everyone else."),
+    button1 = T("Leave"), button2 = T("Cancel"),
     OnAccept = function()
         d.DeleteCurrent()
     end,
@@ -2644,14 +2669,16 @@ local function BuildEditor()
         local done
         if can then
             done = Cal("ContextMenuEventRemove")
-        else
+        elseif C_Calendar.RemoveEvent then
             done = Cal("RemoveEvent")
-            if done then Say(T("Not your event, so it was only removed from your calendar.")) end
+        else
+            done = Cal("ContextMenuInviteRemove")
         end
+        if done and not can then Say(T("You left the event. It was removed from your calendar only; it stays for everyone else.")) end
         if not done then return end
         -- remove it from the screen and saved data right away (from every character's snapshot when the creator deletes it)
         if key then
-            DB.info[key] = nil; DB.roster[key] = nil; DB.memos[key] = nil
+            if can then DB.info[key] = nil; DB.roster[key] = nil; DB.memos[key] = nil end
             local dk = DateKey(t.year, t.month, t.monthDay)
             for ck, ch in pairs(DB.chars) do
                 if can or ck == MyKey() then
@@ -2764,7 +2791,7 @@ local function BuildEditor()
     RegFont(nb:GetFontString(), 14, "")
     for _, c in ipairs(cells) do
         c:SetScript("OnDoubleClick", function(self)
-            if self.day then selDay = self.day; Refresh(); d.OpenEditor("new") end
+            if self.day then selDay = self.day; Refresh(); d:Hide(); d.OpenEditor("new") end
         end)
     end
 end
