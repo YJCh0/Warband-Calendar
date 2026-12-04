@@ -1,6 +1,21 @@
 """Korean translations for the PC program (English source text -> Korean). Generated; edit freely."""
 
 KO = {
+    'Festivals': '축제',
+    'PvP brawls': 'PvP 난투',
+    'Bonus events / Timewalking': '보너스 이벤트·시간여행',
+    'Raid lockouts': '공격대 귀속',
+    'Raid reset days': '레이드 초기화',
+    'Raid opening day': '공격대 개방일',
+    'Raid reset': '레이드 초기화',
+    'Lockouts end ({0})': '귀속 만료 ({0})',
+    '{0} opens': '{0} 개방',
+    'The Venomous Abyss': '맹독 심연',
+    'Raid week counter': '공격대 주차 표시',
+    '{0}  Week {1} · day {2}': '{0}  {1}주차 · {2}일째',
+    '{0}  opens in {1} days': '{0}  개방까지 {1}일',
+    'Calendar display': '달력 표시',
+    "Ribbons for the game calendar's own entries, and the current raid's week. Starts from the add-on's settings; changes here only apply to this PC.": '기본 달력 항목을 색 띠로 보여 주고, 현재 공격대가 몇 주차인지 표시해요. 처음엔 게임(애드온) 설정을 따르고, 여기서 바꾸면 이 PC에만 적용돼요.',
     "Classes": "직업",
     "Nobody accepted yet": "아직 수락한 사람이 없어요",
     "Hover a class for names": "직업에 마우스를 올리면 이름이 나와요",

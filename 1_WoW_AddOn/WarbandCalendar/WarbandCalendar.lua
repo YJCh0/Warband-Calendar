@@ -331,6 +331,12 @@ local KO = { -- English -> Korean
     ["|cffff6060Hide|r"] = "|cffff6060숨김|r",
     ["Raid reset"] = "레이드 초기화",
     ["Lockouts end (%d)"] = "귀속 만료 (%d)",
+    ["The Venomous Abyss"] = "맹독 심연",
+    ["%s opens"] = "%s 개방",
+    ["Raid opening day"] = "공격대 개방일",
+    ["Raid week counter"] = "공격대 주차 표시",
+    ["|cffffffffWeek %d|r  ·  day %d"] = "|cffffffff%d주차|r  ·  %d일째",
+    ["opens in %d days"] = "개방까지 %d일",
     ["WoW festivals on the calendar: |cff4ee88aShow|r"] = "달력에 와우 축제: |cff4ee88a표시|r",
     ["WoW festivals on the calendar: |cffff6060Hide|r"] = "달력에 와우 축제: |cffff6060숨김|r",
     ["Log details in event window: |cff4ee88aOpen|r"] = "세부 창 로그 자세히: |cff4ee88a펼침|r",
@@ -930,8 +936,26 @@ local f = CreateFrame("Frame", "WarbandCalendarFrame", UIParent, "BasicFrameTemp
 -- the game's own calendar entries, drawn as ribbons (Settings → Calendar display, all off by default)
 --   fest = festivals, brawl = PvP brawls, weekly = bonus events / timewalking, lock = raid lockouts end, reset = raid reset
 f.HOL_COLORS = { { 0.36, 0.78, 1.00 }, { 1.00, 0.52, 0.76 }, { 0.66, 0.54, 1.00 }, { 0.38, 0.90, 0.62 }, { 0.30, 0.86, 0.86 } }
-f.KIND_COLORS = { brawl = { 1.00, 0.40, 0.36 }, weekly = { 1.00, 0.78, 0.28 }, lock = { 0.84, 0.60, 1.00 }, reset = { 0.62, 0.70, 0.86 } }
-f.KIND_SETTING = { fest = "holidays", brawl = "showBrawl", weekly = "showWeekly", lock = "showLock", reset = "showReset" }
+f.KIND_COLORS = { brawl = { 1.00, 0.40, 0.36 }, weekly = { 1.00, 0.78, 0.28 }, lock = { 0.84, 0.60, 1.00 }, reset = { 0.62, 0.70, 0.86 },
+                  raid = { 1.00, 0.56, 0.20 } }
+f.KIND_SETTING = { fest = "holidays", brawl = "showBrawl", weekly = "showWeekly", lock = "showLock", reset = "showReset", raid = "showRaidOpen" }
+
+-- current season only (previous seasons are left out on purpose). us = the opening day in the Americas;
+-- every region opens with its own weekly reset: Europe one day later, Korea/Taiwan two days later.
+-- Update this list when a new season or raid comes out.
+f.SEASON = {
+    { name = T("The Venomous Abyss"), us = { 2026, 8, 18 } }, -- Midnight Season 2: Normal, Heroic, Mythic, LFR wing 1
+}
+f.REGION_SHIFT = { [1] = 0, [2] = 2, [3] = 1, [4] = 2, [5] = 2 } -- GetCurrentRegion(): US, KR, EU, TW, CN
+function f.RaidOpenDate(r)
+    local shift = f.REGION_SHIFT[(GetCurrentRegion and GetCurrentRegion()) or 1] or 0
+    local t = date("*t", time({ year = r.us[1], month = r.us[2], day = r.us[3] + shift, hour = 12 }))
+    return t.year, t.month, t.day
+end
+-- days between two calendar dates (noon to noon, so daylight saving doesn't matter)
+function f.DaysBetween(y1, m1, d1, y2, m2, d2)
+    return math.floor((time({ year = y2, month = m2, day = d2, hour = 12 }) - time({ year = y1, month = m1, day = d1, hour = 12 })) / 86400 + 0.5)
+end
 function f.HolidayColor(title)
     local n = 0
     for i = 1, #title do n = (n * 31 + string.byte(title, i)) % 997 end
@@ -941,6 +965,9 @@ function f.HolidayKind(h)
     if h.r then return "reset" end
     local t = string.lower(h.t or "")
     if t:find("난투", 1, true) or t:find("brawl", 1, true) then return "brawl" end
+    for _, k in ipairs({ "개방", "opens", "unlock", "시즌 시작", "season" }) do
+        if t:find(k, 1, true) then return "raid" end -- the game's own raid/season opening entries
+    end
     for _, k in ipairs({ "보너스", "시간여행", "bonus", "timewalking" }) do
         if t:find(k, 1, true) then return "weekly" end
     end
@@ -967,6 +994,17 @@ function f.DayItems(y, m, d)
     end
     if #resets > 0 then
         out[#out + 1] = { key = "reset", label = T("Raid reset"), kind = "reset", col = f.KIND_COLORS.reset, tip = resets }
+    end
+    -- raid opening day (from the season list above; skipped when the game already has its own entry that day)
+    if f.ShowKind("raid") then
+        local has
+        for _, it in ipairs(out) do if it.kind == "raid" then has = true end end
+        for _, r in ipairs(f.SEASON) do
+            local oy, om, od = f.RaidOpenDate(r)
+            if not has and oy == y and om == m and od == d then
+                out[#out + 1] = { key = "raid:" .. r.name, label = string.format(T("%s opens"), r.name), kind = "raid", col = f.KIND_COLORS.raid }
+            end
+        end
     end
     if f.ShowKind("lock") then
         local byRaid, order = {}, {}
@@ -1081,6 +1119,27 @@ local nextBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
 nextBtn:SetSize(36, 28); nextBtn:SetText(">")
 nextBtn:SetPoint("LEFT", title, "RIGHT", 28, 0)
 nextBtn:SetScript("OnClick", function() ShiftMonth(1) end)
+
+-- current raid: week number and day count since it opened (Settings → Calendar display)
+f.raidWeek = FS(ui, 12, "RIGHT")
+f.raidWeek:SetPoint("TOPRIGHT", f, "TOPLEFT", GRID_X + 7 * CELL_W - 4, -34)
+f.raidWeek:SetWidth(200); f.raidWeek:SetJustifyV("TOP")
+function f.UpdateRaidWeek()
+    if not DB or DB.settings.raidWeek == false then f.raidWeek:SetText(""); return end
+    local now = C_DateAndTime.GetCurrentCalendarTime()
+    local lines = {}
+    for _, r in ipairs(f.SEASON) do
+        local oy, om, od = f.RaidOpenDate(r)
+        local days = f.DaysBetween(oy, om, od, now.year, now.month, now.monthDay)
+        if days >= 0 then
+            -- week 1 = the opening week (a new week starts on every weekly reset day)
+            lines[#lines + 1] = "|cffff9a40" .. r.name .. "|r\n" .. string.format(T("|cffffffffWeek %d|r  ·  day %d"), math.floor(days / 7) + 1, days + 1)
+        else
+            lines[#lines + 1] = "|cffff9a40" .. r.name .. "|r\n" .. string.format(T("opens in %d days"), -days)
+        end
+    end
+    f.raidWeek:SetText(table.concat(lines, "\n"))
+end
 
 local todayBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
 todayBtn:SetSize(64, 28); todayBtn:SetText(T("Today"))
@@ -1519,6 +1578,7 @@ function Refresh()
     local t = C_DateAndTime.GetCurrentCalendarTime()
     local offset = info.firstWeekday - 1 -- 1 = Sunday
     f.lanesLayout = f.LayoutLanes(viewYear, viewMonth, info.numDays)
+    f.UpdateRaidWeek()
 
     for i, c in ipairs(cells) do
         local day = i - offset
@@ -4139,7 +4199,7 @@ AddFont(T("Damage numbers"), DAMAGE_TEXT_FONT)
 AddFont(T("Nameplates"), NAMEPLATE_FONT)
 
 S = CreateFrame("Frame", "WarbandCalendarSettings", UIParent, "BasicFrameTemplateWithInset")
-S:SetSize(840, 990)
+S:SetSize(840, 1022)
 S:SetPoint("CENTER", 0, 30)
 S:SetFrameStrata("DIALOG")
 S:SetMovable(true); S:EnableMouse(true); S:SetClampedToScreen(true)
@@ -4488,20 +4548,25 @@ SLabel(T("|cffffd100Calendar display|r"), 24, -834, 16)
 -- the game's own entries, each on/off (all off by default)
 S.kindBtns = {}
 for i, k in ipairs({ { "holidays", T("Festivals") }, { "showBrawl", T("PvP brawls") }, { "showWeekly", T("Bonus events / Timewalking") },
-                     { "showLock", T("Raid lockouts") }, { "showReset", T("Raid reset days") } }) do
-    local key, label = k[1], k[2]
+                     { "showLock", T("Raid lockouts") }, { "showReset", T("Raid reset days") }, { "showRaidOpen", T("Raid opening day") },
+                     { "raidWeek", T("Raid week counter"), true } }) do
+    local key, label, defaultOn = k[1], k[2], k[3]
     local b = SButton("", 24 + ((i - 1) % 3) * 264, -862 - math.floor((i - 1) / 3) * 32, 256, function()
-        DB.settings[key] = not DB.settings[key] or nil
+        if defaultOn then -- on unless turned off
+            if DB.settings[key] == false then DB.settings[key] = nil else DB.settings[key] = false end
+        else
+            DB.settings[key] = not DB.settings[key] or nil
+        end
         S.Refresh()
         if f:IsShown() then Refresh() end
     end)
-    b.key, b.label = key, label
+    b.key, b.label, b.defaultOn = key, label, defaultOn
     S.kindBtns[#S.kindBtns + 1] = b
 end
 
-SButton(T("Reset to defaults"), 24, -944, 170, ResetSettings)
+SButton(T("Reset to defaults"), 24, -976, 170, ResetSettings)
 -- language: auto (game client) -> 한국어 -> English; applies after /reload
-S.langBtn = SButton("", 210, -944, 250, function()
+S.langBtn = SButton("", 210, -976, 250, function()
     local cur = DB.settings.lang
     DB.settings.lang = (cur == nil and "ko") or (cur == "ko" and "en") or nil
     S.Refresh()
@@ -4514,11 +4579,11 @@ StaticPopupDialogs["WARBANDCAL_RELOAD"] = {
     timeout = 0, whileDead = true, hideOnEscape = true,
 }
 -- the game's own calendar button (minimap clock / keybind) opens Warband Calendar instead
-S.replaceBtn = SButton("", 468, -944, 214, function()
+S.replaceBtn = SButton("", 468, -976, 214, function()
     if DB.settings.replaceCal == false then DB.settings.replaceCal = nil else DB.settings.replaceCal = false end
     S.Refresh()
 end)
-SButton(T("Close"), 690, -944, 120, function() S:Hide() end)
+SButton(T("Close"), 690, -976, 120, function() S:Hide() end)
 
 function S.Refresh()
     if not DB then return end
@@ -4542,7 +4607,8 @@ function S.Refresh()
         b:SetText(DB.settings[b.key] == false and b.offText or b.onText)
     end
     for _, b in ipairs(S.kindBtns) do
-        b:SetText(b.label .. ": " .. (DB.settings[b.key] and T("|cff4ee88aShow|r") or T("|cffff6060Hide|r")))
+        local on = b.defaultOn and (DB.settings[b.key] ~= false) or (not b.defaultOn and DB.settings[b.key])
+        b:SetText(b.label .. ": " .. (on and T("|cff4ee88aShow|r") or T("|cffff6060Hide|r")))
     end
     S.replaceBtn:SetText(DB.settings.replaceCal == false and T("Game calendar: |cffff6060Blizzard|r") or T("Game calendar: |cff4ee88aWarband|r"))
     local l = DB.settings.lang
@@ -4551,7 +4617,7 @@ function S.Refresh()
 end
 S:SetScript("OnShow", function()
     local h = UIParent:GetHeight() or 1080
-    S:SetScale(math.min(1, (h * 0.96) / 990)) -- shrink the window on short screens so everything fits
+    S:SetScale(math.min(1, (h * 0.96) / 1022)) -- shrink the window on short screens so everything fits
     S.Refresh()
 end)
 end -- BuildSettings

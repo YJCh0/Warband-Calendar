@@ -44,7 +44,7 @@ DEFAULTS = {"client_id": "", "client_secret": "", "region": "kr", "wow_dir": "",
             "cache_hours": 12, "port": 8765, "mobile_token": "", "realm_aliases": {}, "zones": {},
             "zone_id": 0, "locale_domain": "ko", "mobile_require_token": False,
             "drive_export": False, "drive_dir": "", "drive_pdf": True, "gas_url": "", "gas_ver": 0,
-            "update_check": True, "skip_version": "", "lang": ""}
+            "update_check": True, "skip_version": "", "lang": "", "display": {}}
 
 REPORT_NAME = T("Raid responses.pdf")
 

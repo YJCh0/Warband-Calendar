@@ -124,7 +124,7 @@ def read_scores(addon_dir):
     return scores, data.get("generated", 0), zones, data.get("main")
 
 
-def build_calendar(db, scores, scores_generated=0, zones=None, main_zone=None):
+def build_calendar(db, scores, scores_generated=0, zones=None, main_zone=None, region="kr"):
     """Merge every character's saved events into the JSON structure for the phone.
     Events with the same day, time and title stay separate when their event IDs differ (old data without IDs is merged)."""
     chars, out, by_base = [], [], {}
@@ -203,8 +203,12 @@ def build_calendar(db, scores, scores_generated=0, zones=None, main_zone=None):
                 g["title"] = f"{g['title']} #{i}"
     out.sort(key=lambda e: (e["date"], e["hour"], e["minute"], e["title"]))
     import i18n
+    import season
     return {"generated": int(time.time()), "scoresGenerated": scores_generated, "chars": chars, "events": out,
-            "lang": i18n.LANG}                              # the mobile page follows the program language
+            "lang": i18n.LANG,                              # the mobile page follows the program language
+            # the game calendar's own entries (ribbons), the add-on's display settings and the current raid week
+            "dayItems": season.day_items(db, region), "display": season.addon_display(db),
+            "season": season.season_info(region)}
 
 
 # ---------------------------------------------------------------------------
@@ -284,7 +288,7 @@ class State:
                     raise RuntimeError(T("No SavedVariables file found. Enable the add-on in game and log in/out once."))
                 db, _ = w.read_savedvars(self.cfg["savedvariables"])
                 scores, gen, zones, main_zone = read_scores(addon_dir)
-                self.payload = json.dumps(build_calendar(db, scores, gen, zones, main_zone),
+                self.payload = json.dumps(build_calendar(db, scores, gen, zones, main_zone, self.cfg.get("region") or "kr"),
                                           ensure_ascii=False).encode("utf-8")
                 self.error = None
             except (Exception, SystemExit) as exc:

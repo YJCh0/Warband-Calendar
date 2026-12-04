@@ -13,6 +13,7 @@ from tkinter import filedialog, messagebox, font as tkfont
 
 import calendar_server as cs
 import gui_calendar
+import season
 import companion as c
 import i18n
 from i18n import T
@@ -405,6 +406,19 @@ class MainWindow:
             btn = Flat(r, text, lambda v=code: self.set_lang(v), "ghost")
             btn.pack(side="left", padx=(6, 0))
             self.lang_btns[code] = btn
+        # calendar display: the game calendar's own entries + raid week counter (starts from the add-on's settings)
+        b = self.card(page)
+        self.label(b, T("Calendar display"), 11, FG, True).pack(fill="x")
+        self.label(b, T("Ribbons for the game calendar's own entries, and the current raid's week. Starts from the add-on's settings; changes here only apply to this PC."),
+                   9, MUTED, wraplength=640).pack(fill="x", pady=(0, 6))
+        grid = tk.Frame(b, bg=CARD); grid.pack(fill="x")
+        self.t_disp = {}
+        for i, k in enumerate(list(season.KINDS) + ["week"]):
+            cell = tk.Frame(grid, bg=CARD); cell.grid(row=i // 2, column=i % 2, sticky="ew", padx=(0, 16), pady=2)
+            grid.columnconfigure(i % 2, weight=1, uniform="d")
+            self.label(cell, season.kind_label(k) if k != "week" else T("Raid week counter"), 10).pack(side="left")
+            tg = Toggle(cell, lambda on, kk=k: self.set_display(kk, on)); tg.pack(side="right")
+            self.t_disp[k] = tg
         b = self.card(page)
         r = tk.Frame(b, bg=CARD); r.pack(fill="x")
         t = tk.Frame(r, bg=CARD); t.pack(side="left", fill="x", expand=True)
@@ -544,6 +558,13 @@ class MainWindow:
                 subprocess.Popen(["xdg-open", folder])
         except Exception as exc:
             self.toast(T("Couldn't open the folder: {0}", exc), NO)
+
+    def set_display(self, k, on):
+        self.app.cfg.data.setdefault("display", {})[k] = bool(on)
+        self.app.cfg.save()
+        self.t_disp[k].set(on)
+        if getattr(self, "calpage", None):
+            self.calpage.render()
 
     def set_autostart(self, on):
         try:
@@ -797,6 +818,9 @@ class MainWindow:
             btn.config(bg="#5b6cff" if code == cur else "#222a45")
             btn._bg = btn["bg"]
         self.t_as.set(st["autostart"])
+        if getattr(self, "calpage", None):
+            for k, tg in self.t_disp.items():
+                tg.set(self.calpage.disp(k))
         if os.name != "nt":
             self.as_sub.config(text=T("Starting with Windows is only supported on Windows."))
         self.cfgpath.config(text=T("Settings file: {0}", st['config_path']))

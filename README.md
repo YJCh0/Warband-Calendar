@@ -95,11 +95,13 @@ Copy `1_WoW_AddOn/WarbandCalendar` to `World of Warcraft/_retail_/Interface/AddO
 - **Invites of all your characters** merged into one calendar. (Log in on each character at least once.)
 - The event list only holds calendar invites (personal, guild, community).
 - The game calendar's own entries can be shown as **soft colored ribbons** at the top of the days (Settings → Calendar display, each off by default):
-  - **Festivals** (Darkmoon Faire, holidays; one color per festival), **PvP brawls** (red), **Bonus events / Timewalking** (gold), **Raid lockouts** ending that day, for all your characters (violet), **Raid reset days** (gray-blue).
+  - **Festivals** (Darkmoon Faire, holidays; one color per festival), **PvP brawls** (red), **Bonus events / Timewalking** (gold), **Raid lockouts** ending that day, for all your characters (violet), **Raid reset days** (gray-blue), **Raid opening day** of the current raid (orange).
   - Multi-day entries run across the days as one ribbon and keep their row; the name is on the first day (and at the start of each week).
   - When several overlap, the ribbons stack. The day's invites move down to make room; the ones that no longer fit are counted in **+N**.
   - Hover a day for the full list (which raids reset, which characters' lockouts end).
   - These come from the game calendar, so they only show if the game calendar's own filter shows them.
+- **Raid week counter**: above the calendar, e.g. "The Venomous Abyss · Week 16 · day 107" — weeks since the current raid opened in your region (week 1 = the opening week). Current season only. On by default (Settings → Calendar display).
+- The PC program and the phone page show the same ribbons and week counter. They start from the add-on's settings; **PC: Settings → Calendar display**, **phone: ⚙ at the top** change them for that device only.
 - Each day cell shows **time + title**, and below it **your accepted character** (class color).
 - **Events with the same day, time and title** are kept **apart** by event ID. Same titles get numbers like `Mythic #1`, `Mythic #2`. (The same event seen by different characters is merged.) If **each event shows up twice per character**, type `/wcal merge` (events with the same title and time are merged).
 - **Overlap warning**: two or more events at the same time get an orange `Overlap` in the day cell, `[Overlap]` in the list and `N more event(s) at the same time` in the detail window. Saving an event at a time that is already taken asks first, and **events you accepted / are tentative for that overlap** trigger an alert.
@@ -225,7 +227,8 @@ While the add-on runs it alerts you with a **chat message + on-screen alert + so
 Open it with the **Settings** button above the calendar, `/wcal config`, or Shift + right-click on the minimap button.
 
 **Calendar display**
-- **Festivals / PvP brawls / Bonus events·Timewalking / Raid lockouts / Raid reset days**: Show / Hide each (default Hide)
+- **Festivals / PvP brawls / Bonus events·Timewalking / Raid lockouts / Raid reset days / Raid opening day**: Show / Hide each (default Hide)
+- **Raid week counter**: Show / Hide (default Show)
 
 **Alerts**
 - alerts on/off

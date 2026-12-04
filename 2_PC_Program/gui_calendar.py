@@ -10,6 +10,7 @@ import time
 import tkinter as tk
 from datetime import date, datetime
 import i18n
+import season
 from i18n import T, month_title
 
 BG, PANEL, CARD, BORDER = "#0b0d14", "#11141f", "#1a2036", "#2a3150"
@@ -187,6 +188,9 @@ class CalendarPage:
         self.title.pack(side="left", padx=12)
         self._btn(bar, "›", lambda: self.shift(1), w=3).pack(side="left")
         self._btn(bar, T("Today"), self.go_today, w=5).pack(side="left", padx=(10, 0))
+        # current raid: week number and day count since it opened (Settings → Calendar display)
+        self.week_lbl = tk.Label(bar, text="", font=self.F(10, True), bg=BG, fg="#ff9a40", anchor="w")
+        self.week_lbl.pack(side="left", padx=(16, 0))
         self.need_btn = self._btn(bar, T("Unanswered"), self.toggle_need, w=11)
         self.need_btn.pack(side="right")
         self.char_var = tk.StringVar(value=T("All characters"))
@@ -330,6 +334,52 @@ class CalendarPage:
     def needs(self, ev):
         return any(kind_of(c.get("status")) == "pending" for c in self.mine(ev)) and ev_dt(ev) > datetime.now()
 
+    # ------------------------------------------------------------------ the game calendar's own entries
+    def disp(self, k):
+        """display setting: this PC's own choice (Settings → Calendar display), else the add-on's setting"""
+        own = self.win.app.cfg.data.get("display") or {}
+        if k in own:
+            return bool(own[k])
+        return bool(((self.data or {}).get("display") or {}).get(k, k == "week"))
+
+    def week_text(self):
+        parts = []
+        for r in (self.data or {}).get("season") or []:
+            try:
+                start = date.fromisoformat(r["start"])
+            except (KeyError, ValueError):
+                continue
+            days = (date.today() - start).days
+            parts.append(T("{0}  Week {1} · day {2}", r["name"], days // 7 + 1, days + 1) if days >= 0
+                         else T("{0}  opens in {1} days", r["name"], -days))
+        return "   ".join(parts)
+
+    def day_items(self):
+        items = (self.data or {}).get("dayItems") or {}
+        return {dk: [it for it in lst if self.disp(it["kind"])] for dk, lst in items.items()}
+
+    def _tip(self, widget, lines):
+        """small hover tooltip: [(text, color)]"""
+        def show(e):
+            hide()
+            tw = tk.Toplevel(widget)
+            tw.wm_overrideredirect(True)
+            tw.configure(bg=BORDER)
+            inner = tk.Frame(tw, bg=CARD)
+            inner.pack(padx=1, pady=1)
+            for text, col in lines:
+                tk.Label(inner, text=text, font=self.F(9), bg=CARD, fg=col, anchor="w", justify="left", padx=8).pack(fill="x")
+            tw.wm_geometry(f"+{e.x_root + 12}+{e.y_root + 12}")
+            widget._tipw = tw
+
+        def hide(_e=None):
+            tw = getattr(widget, "_tipw", None)
+            if tw:
+                tw.destroy()
+                widget._tipw = None
+        widget.bind("<Enter>", show, add="+")
+        widget.bind("<Leave>", hide, add="+")
+
     def events(self):
         out = []
         for ev in (self.data or {}).get("events", []):
@@ -394,6 +444,7 @@ class CalendarPage:
             if need:
                 chip(T("{0} need a reply", need), "#1a1206", KINDC["tentative"], self.toggle_need)
         self.title.config(text=month_title(self.year, self.month))
+        self.week_lbl.config(text=self.week_text() if (d and self.disp("week")) else "")
         self.need_btn.config(bg="#3a2a0e" if self.need_only else CARD, fg=KINDC["tentative"] if self.need_only else FG,
                              highlightbackground=KINDC["tentative"] if self.need_only else BORDER)
         self.char_menu.config(highlightbackground=ACC if self.char else BORDER, fg=GOLD if self.char else FG)
@@ -415,6 +466,8 @@ class CalendarPage:
         weeks = (first_wd + ndays + 6) // 7
         cw = max(60, (self.grid.winfo_width() or 600) // 7)
         nchar = max(2, (cw - 50) // 9)                  # title length that fits the cell width
+        mdays = [f"{self.year:04d}-{self.month:02d}-{dd:02d}" for dd in range(1, ndays + 1)]
+        lanes = season.layout_lanes(self.day_items(), mdays)
         for r in range(6):
             self.grid.rowconfigure(r, weight=1 if r < weeks else 0, uniform="r" if r < weeks else "")
         for i, cell in enumerate(self.cells):
@@ -450,7 +503,9 @@ class CalendarPage:
                 numfg = DIM
             cell["num"].config(text=f"{day}", bg=bg, fg=numfg, font=self.F(10, True))
             cell["dot"].config(text="●" if any(self.needs(e) for e in day_evs) else "")
-            show = day_evs[:2]
+            lay = lanes.get(dk) or {"lanes": {}, "max": 0, "items": []}
+            self._draw_lanes(cell, lay, dk, bg, nchar)
+            show = day_evs[:max(0, 2 - (lay["max"] + 1) // 2)]   # ribbons take room: fewer event pills, the rest go to "+N"
             for ev in show:
                 name, col = DIFF.get(ev.get("diff"), (None, UNKNOWN))
                 k = self.my_kind(ev)
@@ -479,6 +534,35 @@ class CalendarPage:
                 more.bind("<Button-1>", lambda e, d_=dk: self.pick_day(d_))
             for w in (fr, cell["num"], cell["box"], cell["nrow"], cell["dot"]):
                 w.bind("<Button-1>", lambda e, d_=dk: self.pick_day(d_))
+
+    def _draw_lanes(self, cell, lay, dk, bg, nchar):
+        """ribbons for festivals, brawls, lockouts...: one lane per entry, kept for as long as it runs"""
+        if not lay["max"]:
+            return
+        tip = [(f"{int(dk[5:7])}/{int(dk[8:])}", GOLD)]
+        for it in lay["items"]:
+            tip.append((it["label"], it["color"]))
+            tip += [("   " + l, FG) for l in it.get("tip") or []]
+        day = int(dk[8:])
+        for ln in range(1, lay["max"] + 1):
+            it = lay["lanes"].get(ln)
+            row = tk.Frame(cell["box"], bg=bg, height=15)
+            row.pack(fill="x", pady=(0, 1))
+            row.pack_propagate(False)
+            if not it:
+                continue                                # empty lane keeps the ribbons below lined up
+            col = it["color"]
+            band = tk.Frame(row, bg=blend(col, bg, 0.30))
+            band.pack(fill="both", expand=True, padx=(0 if not it["first"] else 2, 0 if not it["last"] else 2))
+            if it["first"]:
+                tk.Frame(band, bg=col, width=3).pack(side="left", fill="y")
+            named = it["first"] or cell["c"] == 0 or day == 1
+            lab = tk.Label(band, text=shorten(it["label"], nchar + 4) if named else "", font=self.F(7, True),
+                           bg=band["bg"], fg=blend(col, "#ffffff", 0.55), anchor="w", padx=3, pady=0)
+            lab.pack(fill="both", expand=True)
+            for w in (row, band, lab):
+                w.bind("<Button-1>", lambda e, d_=dk: self.pick_day(d_))
+                self._tip(w, tip)
 
     # ------------------------------------------------------------------ right side
     def _clear_actions(self):

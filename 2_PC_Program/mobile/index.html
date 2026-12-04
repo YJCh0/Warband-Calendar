@@ -73,6 +73,20 @@ select.fchip { appearance: none; -webkit-appearance: none; padding-right: 24px;
 .cell.today { border-color: var(--blue); box-shadow: inset 0 0 0 1px var(--blue); }
 .cell.sel { background: #23284a; border-color: var(--gold); box-shadow: inset 0 0 0 1px var(--gold); opacity: 1; }
 .cell .n { font-size: 11px; color: var(--muted); padding-left: 2px; display: flex; justify-content: space-between; align-items: center; }
+/* the game calendar's own entries: one ribbon lane per entry (kept while it runs) */
+.cell .rb { height: 11px; font-size: 8.5px; line-height: 11px; font-weight: 700; white-space: nowrap; overflow: hidden;
+  margin: 0 -3px; padding: 0 3px; flex: none; }
+.cell .rb.first { margin-left: 0; border-left: 3px solid var(--c); border-top-left-radius: 3px; border-bottom-left-radius: 3px; padding-left: 2px; }
+.cell .rb.last { margin-right: 0; border-top-right-radius: 3px; border-bottom-right-radius: 3px; }
+.cell .rb.gap { background: transparent !important; }
+.season { display: flex; align-items: baseline; gap: 6px; margin: 8px 2px 0; font-size: 13px; color: var(--muted); }
+.season b { color: #ff9a40; } .season .w { color: var(--text); font-weight: 700; }
+.dayitems { display: flex; flex-direction: column; gap: 4px; margin: 0 0 8px; }
+.dayitems div { font-size: 13px; border-left: 3px solid var(--c); padding: 3px 8px; border-radius: 6px; }
+.dayitems small { display: block; color: var(--muted); font-size: 12px; }
+.disp { display: flex; justify-content: space-between; align-items: center; padding: 10px 2px; border-bottom: 1px solid var(--line); }
+.disp button { min-width: 74px; }
+.disp button.on { background: #3b49c4; border-color: #5b6cff; color: #fff; }
 .cell .n .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--tentative); margin-right: 2px; }
 .cell.sun .n { color: #ff7b7b; } .cell.sat .n { color: #7ba4ff; }
 .cell.today .n { color: #a9bfff; font-weight: 800; }
@@ -185,6 +199,7 @@ h2 small { color: var(--muted); font-weight: 400; font-size: 12px; }
       <h1 id="title">Warband Calendar</h1>
       <button class="nav" id="next" aria-label="Next month">›</button>
       <button id="today">Today</button>
+      <button id="dispBtn" aria-label="Display settings">⚙</button>
     </div>
     <div class="status" id="status">Loading…</div>
     <div class="filters" id="filters"></div>
@@ -209,7 +224,7 @@ h2 small { color: var(--muted); font-weight: 400; font-size: 12px; }
 // opened through Google Apps Script: the Drive data arrives as window.WC_DATA, refresh goes through google.script.run
 const GAS = typeof window.WC_DATA !== "undefined";
 /* ---------- language: follows the PC program (data.lang), otherwise the phone ---------- */
-const KO = { "Calendar": "달력", "Upcoming": "다가오는 일정", "Characters": "캐릭터", "Refresh": "새로고침", "Today": "오늘", "Tomorrow": "내일", "Previous month": "이전 달", "Next month": "다음 달", "Loading…": "불러오는 중…", "Invited": "초대됨", "Accepted": "수락", "Declined": "거절", "Confirmed": "확정", "Out": "불참", "Standby": "대기", "Signed up": "신청", "Not signed up": "미신청", "Tentative": "미정", "Mythic": "신화", "Heroic": "영웅", "Normal": "일반", "No reply": "응답 없음", "Tank": "탱", "Healer": "힐", "DPS": "딜", "Warrior": "전사", "Paladin": "성기사", "Hunter": "사냥꾼", "Rogue": "도적", "Priest": "사제", "Death Knight": "죽음의 기사", "Shaman": "주술사", "Mage": "마법사", "Warlock": "흑마법사", "Monk": "수도사", "Druid": "드루이드", "Demon Hunter": "악마 사냥꾼", "Evoker": "기원사", "Raid": "공격대", "Dungeon": "던전", "Meeting": "모임", "Other": "기타", "Sun Mon Tue Wed Thu Fri Sat": "일 월 화 수 목 금 토", "Locked": "잠김", "Overlap": "겹침", "Note": "메모", "Check difficulty": "난이도 확인", "In progress": "진행 중", "Past": "지남", "in {0} min": "{0}분 후", "in {0}h": "{0}시간 후", "in {0}d": "{0}일 후", "Never updated": "갱신 기록 없음", "Updated just now": "방금 갱신", "Updated {0}h ago": "{0}시간 전 갱신", "Updated {0}d ago": "{0}일 전 갱신", "Copied. Paste it into Discord or chat.": "복사했어요. 디스코드나 채팅에 붙여 넣으세요", "Long-press the text below to copy it": "아래 글을 길게 눌러 복사하세요", "All characters": "모든 캐릭터", "All": "전체", "Needs reply": "응답 필요", "Attending": "참가", "All difficulties": "모든 난이도", "Couldn't read the data from Drive.": "드라이브에서 데이터를 읽지 못했어요.", "No access. Scan the QR code again from 'Mobile' in the PC program.": "접속 권한이 없어요. PC 프로그램의 '모바일 연동'에서 QR 코드를 다시 찍어 열어 주세요.", "Server error {0}": "서버 오류 {0}", "Couldn't reach the PC program. Showing the last data received.": "PC 프로그램에 연결하지 못했어요. 마지막으로 받은 내용을 보여 드려요.", "Raid accepted": "공대 수락", "{0} players": "{0}명", "No upcoming events": "다가오는 일정이 없어요", "Next event you attend": "다음 참가 일정", "Next event": "다음 일정", "Attending in 7 days": "7일 안 참가", "My characters": "내 캐릭터", "Not accepted": "미수락", "Tap a day to see its events": "날짜를 눌러 일정을 확인하세요", "No events on this day": "이 날은 일정이 없어요", "Swipe the calendar left or right to change the month": "달력을 좌우로 밀면 달이 바뀌어요", "Cells: left stripe = difficulty": "칸의 시간 색: 왼쪽 띠 = 난이도", "time color = my response": "글자 = 내 응답", "a day that needs a reply": "응답이 필요한 날", "Nothing waiting for a reply 👍": "응답할 일정이 없어요 👍", "No events match": "조건에 맞는 일정이 없어요", "{0} events": "{0}개", "{0} · tap one to see only its events": "{0}명 · 누르면 그 캐릭터 일정만 봐요", "Next:": "다음:", "A character's events only update when you log in on that character.": "캐릭터의 일정은 그 캐릭터로 게임에 접속했을 때만 갱신돼요.", "Characters not updated for 3+ days": "3일 넘게 갱신되지 않은 캐릭터", "are shown in orange.": "는 주황색으로 표시돼요.", "unknown": "알 수 없음", "Drive saved {0}": "드라이브 {0} 저장", "Game data as of {0}": "게임 데이터 {0} 기준", "Offline (last saved copy)": "오프라인 (마지막 저장본)", "Unknown role": "역할 모름", "{0} accepted": "{0}명 수락", "of {0}": "{0}명 중", "avg": "평균", "Nobody here": "해당하는 사람이 없어요", "Accepted classes": "수락한 직업", "Missing classes: {0}": "없는 직업 {0}", "Every class is covered": "모든 직업 있어요", "Classes (tap for names)": "직업 (누르면 이름)", "Nobody accepted yet": "아직 수락한 사람이 없어요", "Everyone has replied.": "응답 안 한 사람이 없어요", "[{0} {1}] Not answered yet: {2}\nPlease accept or decline in the game calendar!": "[{0} {1}] 아직 응답 안 하신 분: {2}\n게임 달력에서 수락/거절 부탁드려요!", "[{0} {1}] Accepted {2}: {3}": "[{0} {1}] 수락 {2}명: {3}", "Target {0} · accepted {1}": "목표 {0}명 · 수락 {1}명", "{0} short": "부족 {0}명", "{0} over": "초과 {0}명", "Full": "인원 충족", "Close": "닫기", "When": "일시", "Location": "장소", "Created by": "만든 캐릭터", "Description": "초청 메모", "My private note": "내 개인 메모", "Raid roster": "공대", "{0} invited": "{0}명 초대", "logs {0}/{1}": "로그 {0}/{1}명", "Log basis:": "로그 기준:", "(manual)": "(수동 지정)", "(fix it with 'Set basis' in the in-game detail window)": "(게임 안 세부 창의 '기준 지정'으로 바로잡을 수 있어요)", "No score for this raid; another raid's score is shown instead.": "이 레이드 점수가 없어 다른 레이드 점수로 대신 보여 주는 사람이에요.", "Copy who hasn't replied": "응답 안 한 사람 복사", "Copy accepted list": "수락 명단 복사", "Invitee data saved {0}.": "참가자 정보는 {0}에 저장된 내용이에요.", "No invitee data for this event yet.<br>Open it once in game to save it.": "이 일정의 참가자 정보가 아직 저장되지 않았어요.<br>게임에서 이 일정을 한 번 열어 보면 저장돼요.", "Refreshing…": "새로고침 중…", "Refreshed": "새로고침했어요" };
+const KO = { "Calendar": "달력", "Upcoming": "다가오는 일정", "Characters": "캐릭터", "Refresh": "새로고침", "Today": "오늘", "Tomorrow": "내일", "Previous month": "이전 달", "Next month": "다음 달", "Loading…": "불러오는 중…", "Invited": "초대됨", "Accepted": "수락", "Declined": "거절", "Confirmed": "확정", "Out": "불참", "Standby": "대기", "Signed up": "신청", "Not signed up": "미신청", "Tentative": "미정", "Mythic": "신화", "Heroic": "영웅", "Normal": "일반", "No reply": "응답 없음", "Tank": "탱", "Healer": "힐", "DPS": "딜", "Warrior": "전사", "Paladin": "성기사", "Hunter": "사냥꾼", "Rogue": "도적", "Priest": "사제", "Death Knight": "죽음의 기사", "Shaman": "주술사", "Mage": "마법사", "Warlock": "흑마법사", "Monk": "수도사", "Druid": "드루이드", "Demon Hunter": "악마 사냥꾼", "Evoker": "기원사", "Raid": "공격대", "Dungeon": "던전", "Meeting": "모임", "Other": "기타", "Sun Mon Tue Wed Thu Fri Sat": "일 월 화 수 목 금 토", "Locked": "잠김", "Overlap": "겹침", "Note": "메모", "Check difficulty": "난이도 확인", "In progress": "진행 중", "Past": "지남", "in {0} min": "{0}분 후", "in {0}h": "{0}시간 후", "in {0}d": "{0}일 후", "Never updated": "갱신 기록 없음", "Updated just now": "방금 갱신", "Updated {0}h ago": "{0}시간 전 갱신", "Updated {0}d ago": "{0}일 전 갱신", "Copied. Paste it into Discord or chat.": "복사했어요. 디스코드나 채팅에 붙여 넣으세요", "Long-press the text below to copy it": "아래 글을 길게 눌러 복사하세요", "All characters": "모든 캐릭터", "All": "전체", "Needs reply": "응답 필요", "Attending": "참가", "All difficulties": "모든 난이도", "Couldn't read the data from Drive.": "드라이브에서 데이터를 읽지 못했어요.", "No access. Scan the QR code again from 'Mobile' in the PC program.": "접속 권한이 없어요. PC 프로그램의 '모바일 연동'에서 QR 코드를 다시 찍어 열어 주세요.", "Server error {0}": "서버 오류 {0}", "Couldn't reach the PC program. Showing the last data received.": "PC 프로그램에 연결하지 못했어요. 마지막으로 받은 내용을 보여 드려요.", "Raid accepted": "공대 수락", "{0} players": "{0}명", "No upcoming events": "다가오는 일정이 없어요", "Next event you attend": "다음 참가 일정", "Next event": "다음 일정", "Attending in 7 days": "7일 안 참가", "My characters": "내 캐릭터", "Not accepted": "미수락", "Tap a day to see its events": "날짜를 눌러 일정을 확인하세요", "No events on this day": "이 날은 일정이 없어요", "Swipe the calendar left or right to change the month": "달력을 좌우로 밀면 달이 바뀌어요", "Cells: left stripe = difficulty": "칸의 시간 색: 왼쪽 띠 = 난이도", "time color = my response": "글자 = 내 응답", "a day that needs a reply": "응답이 필요한 날", "Nothing waiting for a reply 👍": "응답할 일정이 없어요 👍", "No events match": "조건에 맞는 일정이 없어요", "{0} events": "{0}개", "{0} · tap one to see only its events": "{0}명 · 누르면 그 캐릭터 일정만 봐요", "Next:": "다음:", "A character's events only update when you log in on that character.": "캐릭터의 일정은 그 캐릭터로 게임에 접속했을 때만 갱신돼요.", "Characters not updated for 3+ days": "3일 넘게 갱신되지 않은 캐릭터", "are shown in orange.": "는 주황색으로 표시돼요.", "unknown": "알 수 없음", "Drive saved {0}": "드라이브 {0} 저장", "Game data as of {0}": "게임 데이터 {0} 기준", "Offline (last saved copy)": "오프라인 (마지막 저장본)", "Unknown role": "역할 모름", "{0} accepted": "{0}명 수락", "of {0}": "{0}명 중", "avg": "평균", "Nobody here": "해당하는 사람이 없어요", "Accepted classes": "수락한 직업", "Missing classes: {0}": "없는 직업 {0}", "Every class is covered": "모든 직업 있어요", "Classes (tap for names)": "직업 (누르면 이름)", "Festivals": "축제", "PvP brawls": "PvP 난투", "Bonus events / Timewalking": "보너스 이벤트·시간여행", "Raid lockouts": "공격대 귀속", "Raid reset days": "레이드 초기화", "Raid opening day": "공격대 개방일", "Raid week counter": "공격대 주차 표시", "Week {0}": "{0}주차", "day {0}": "{0}일째", "opens in {0} days": "개방까지 {0}일", "Calendar display": "달력 표시", "On": "켜짐", "Off": "꺼짐", "Ribbons for the game calendar's own entries, and the current raid's week. Starts from the add-on's settings; changes here only apply to this phone.": "기본 달력 항목을 색 띠로 보여 주고, 현재 공격대가 몇 주차인지 표시해요. 처음엔 게임(애드온) 설정을 따르고, 여기서 바꾸면 이 폰에만 적용돼요.", "Nobody accepted yet": "아직 수락한 사람이 없어요", "Everyone has replied.": "응답 안 한 사람이 없어요", "[{0} {1}] Not answered yet: {2}\nPlease accept or decline in the game calendar!": "[{0} {1}] 아직 응답 안 하신 분: {2}\n게임 달력에서 수락/거절 부탁드려요!", "[{0} {1}] Accepted {2}: {3}": "[{0} {1}] 수락 {2}명: {3}", "Target {0} · accepted {1}": "목표 {0}명 · 수락 {1}명", "{0} short": "부족 {0}명", "{0} over": "초과 {0}명", "Full": "인원 충족", "Close": "닫기", "When": "일시", "Location": "장소", "Created by": "만든 캐릭터", "Description": "초청 메모", "My private note": "내 개인 메모", "Raid roster": "공대", "{0} invited": "{0}명 초대", "logs {0}/{1}": "로그 {0}/{1}명", "Log basis:": "로그 기준:", "(manual)": "(수동 지정)", "(fix it with 'Set basis' in the in-game detail window)": "(게임 안 세부 창의 '기준 지정'으로 바로잡을 수 있어요)", "No score for this raid; another raid's score is shown instead.": "이 레이드 점수가 없어 다른 레이드 점수로 대신 보여 주는 사람이에요.", "Copy who hasn't replied": "응답 안 한 사람 복사", "Copy accepted list": "수락 명단 복사", "Invitee data saved {0}.": "참가자 정보는 {0}에 저장된 내용이에요.", "No invitee data for this event yet.<br>Open it once in game to save it.": "이 일정의 참가자 정보가 아직 저장되지 않았어요.<br>게임에서 이 일정을 한 번 열어 보면 저장돼요.", "Refreshing…": "새로고침 중…", "Refreshed": "새로고침했어요" };
 let LANG = (GAS && window.WC_DATA && window.WC_DATA.lang) || (() => { try { return JSON.parse(localStorage.getItem("wc_cache") || "{}").lang; } catch (e) { return null; } })()
   || ((navigator.language || "").toLowerCase().startsWith("ko") ? "ko" : "en");
 function T(s, ...a) { let t = LANG === "ko" ? (KO[s] || s) : s; a.forEach((v, i) => { t = t.split("{" + i + "}").join(v); }); return t; }
@@ -428,12 +443,58 @@ function heroHtml() {
     main = `<div class="main" data-key="${esc(next.key)}"><span class="ttl" style="color:${KINDC[myKind(next)]}">${esc(next.title)}</span>${d.name ? `<span class="chip" style="background:${d.color}">${d.name}</span>` : ""}</div>
       <div class="when">${lab ? `<b style="color:var(--gold)">${lab}</b> ` : ""}${dt.getMonth() + 1}/${dt.getDate()}(${WD[dt.getDay()]}) ${evTime(next)} · <span style="color:${rt.c}">${rt.t}</span></div>`;
   }
-  return `<div class="hero"><div class="lab"><span>${joining(next || { mine: [] }) ? T("Next event you attend") : T("Next event")}</span>${st.char ? `<b>${esc((st.data.chars.find((c) => c.key === st.char) || {}).name || "")}</b>` : ""}</div>${main}
+  return seasonHtml() + `<div class="hero"><div class="lab"><span>${joining(next || { mine: [] }) ? T("Next event you attend") : T("Next event")}</span>${st.char ? `<b>${esc((st.data.chars.find((c) => c.key === st.char) || {}).name || "")}</b>` : ""}</div>${main}
     <div class="stats">
       <div class="stat" data-go="need"><div class="v" style="color:${need ? KINDC.tentative : "var(--text)"}">${need}</div><div class="k">${T("Needs reply")}</div></div>
       <div class="stat" data-go="join"><div class="v" style="color:${KINDC.accept}">${joinWeek}</div><div class="k">${T("Attending in 7 days")}</div></div>
       <div class="stat" data-go="chars"><div class="v">${st.data.chars.length}</div><div class="k">${T("My characters")}</div></div>
     </div></div>`;
+}
+
+/* ---------- the game calendar's own entries + raid week ---------- */
+const DISP_KINDS = ["fest", "brawl", "weekly", "lock", "reset", "raid", "week"];
+const DISP_NAME = { fest: "Festivals", brawl: "PvP brawls", weekly: "Bonus events / Timewalking", lock: "Raid lockouts",
+  reset: "Raid reset days", raid: "Raid opening day", week: "Raid week counter" };
+let dispOwn = {}; try { dispOwn = JSON.parse(localStorage.getItem("wc_disp") || "{}"); } catch (e) {}
+// this phone's own choice, else the add-on's setting
+function disp(k) { if (k in dispOwn) return !!dispOwn[k]; const d = (st.data && st.data.display) || {}; return k in d ? !!d[k] : k === "week"; }
+function setDisp(k, on) { dispOwn[k] = on; try { localStorage.setItem("wc_disp", JSON.stringify(dispOwn)); } catch (e) {} }
+function dayItems(dk) { return (((st.data && st.data.dayItems) || {})[dk] || []).filter((it) => disp(it.kind)); }
+function layoutLanes(days) {
+  const out = {}; let active = {};
+  days.forEach((dk) => {
+    const items = dayItems(dk).map((it) => ({ ...it })), row = {}, taken = new Set();
+    for (const it of items) { const ln = active[it.key]; if (ln && !taken.has(ln)) { row[ln] = it; taken.add(ln); it.lane = ln; } }
+    for (const it of items) if (!it.lane) { let ln = 1; while (taken.has(ln)) ln++; row[ln] = it; taken.add(ln); it.lane = ln; }
+    active = {}; let mx = 0;
+    for (const [ln, it] of Object.entries(row)) { active[it.key] = +ln; mx = Math.max(mx, +ln); }
+    out[dk] = { lanes: row, max: mx, items };
+  });
+  days.forEach((dk, i) => {
+    for (const [ln, it] of Object.entries(out[dk].lanes)) {
+      const p = i > 0 ? out[days[i - 1]].lanes[ln] : null, n = i + 1 < days.length ? out[days[i + 1]].lanes[ln] : null;
+      it.first = !(p && p.key === it.key) && !(i === 0 && (it.s === "ONGOING" || it.s === "END"));
+      it.last = !(n && n.key === it.key) && !(i === days.length - 1 && (it.s === "ONGOING" || it.s === "START"));
+    }
+  });
+  return out;
+}
+function seasonHtml() {
+  if (!disp("week")) return "";
+  const today = new Date(); today.setHours(12, 0, 0, 0);
+  return ((st.data && st.data.season) || []).map((r) => {
+    const days = Math.round((today - new Date(r.start + "T12:00:00")) / 86400e3);
+    return `<div class="season"><b>${esc(r.name)}</b>${days >= 0 ? `<span class="w">${T("Week {0}", Math.floor(days / 7) + 1)}</span><span>· ${T("day {0}", days + 1)}</span>` : `<span>${T("opens in {0} days", -days)}</span>`}</div>`;
+  }).join("");
+}
+function openDisplaySettings() {
+  curEv = null;
+  $("#panel").style.borderTopColor = "var(--blue)";
+  $("#panel").innerHTML = `<div class="grab"></div><div class="head"><h3>${T("Calendar display")}</h3><button id="close">${T("Close")}</button></div>
+    <div class="info muted">${T("Ribbons for the game calendar's own entries, and the current raid's week. Starts from the add-on's settings; changes here only apply to this phone.")}</div>
+    ${DISP_KINDS.map((k) => `<div class="disp"><span>${T(DISP_NAME[k])}</span><button data-disp="${k}" class="${disp(k) ? "on" : ""}">${disp(k) ? T("On") : T("Off")}</button></div>`).join("")}`;
+  $("#sheet").classList.add("open");
+  $("#close").onclick = closeDetail;
 }
 
 /* ---------- calendar ---------- */
@@ -442,6 +503,7 @@ function renderCalendar() {
   const first = new Date(year, month - 1, 1).getDay();
   const days = new Date(year, month, 0).getDate();
   const tk = todayKey();
+  const lanes = layoutLanes(Array.from({ length: days }, (_, i) => dkey(year, month, i + 1)));
   let cells = "";
   for (let i = 0; i < first; i++) cells += '<div class="cell empty"></div>';
   for (let d = 1; d <= days; d++) {
@@ -450,13 +512,22 @@ function renderCalendar() {
     const wd = (first + d - 1) % 7;
     const need = evs.some(needsReply);
     // two lines like the in-game cell: time (my response color) / my accepted character (class color, gray 'Not accepted' otherwise)
-    const lines = evs.slice(0, 2).map((e) => { const di = diffInfo(e), k = myKind(e);
+    const lay = lanes[key];
+    let rbs = "";
+    for (let ln = 1; ln <= lay.max; ln++) {
+      const it = lay.lanes[ln];
+      if (!it) { rbs += '<div class="rb gap"></div>'; continue; }
+      const named = it.first || wd === 0 || d === 1;
+      rbs += `<div class="rb${it.first ? " first" : ""}${it.last ? " last" : ""}" style="--c:${it.color};background:${it.color}44;color:${it.color}">${named ? esc(it.label) : "&nbsp;"}</div>`;
+    }
+    const fit = Math.max(0, 2 - Math.floor((lay.max + 1) / 2));   // ribbons take room: fewer events, the rest go to +N
+    const lines = evs.slice(0, fit).map((e) => { const di = diffInfo(e), k = myKind(e);
       const acc = mineOf(e).filter((c) => kindOf(c.status) === "accept");
       const who = acc.length ? `<span style="color:${CLASS_COLOR[acc[0].class] || "#ddd"}">${esc(acc[0].name)}</span>${acc.length > 1 ? "+" + (acc.length - 1) : ""}`
         : `<span style="color:var(--pname)">${T("Not accepted")}</span>`;
       return `<div class="ev${k === "decline" ? " dec" : ""}" style="border-color:${di.color};background:${di.name ? di.color + "33" : "rgba(255,255,255,.07)"};color:${KINDC[k]}">${evTime(e)}<i>${who}</i></div>`; }).join("");
     cells += `<div class="cell${key === tk ? " today" : ""}${key === st.sel ? " sel" : ""}${key < tk ? " past" : ""}${wd === 0 ? " sun" : wd === 6 ? " sat" : ""}" data-date="${key}">
-      <div class="n"><span>${d}</span>${need ? `<span class="dot" title="${T("Needs reply")}"></span>` : ""}</div>${lines}${evs.length > 2 ? `<div class="more">+${evs.length - 2}</div>` : ""}</div>`;
+      <div class="n"><span>${d}</span>${need ? `<span class="dot" title="${T("Needs reply")}"></span>` : ""}</div>${rbs}${lines}${evs.length > fit ? `<div class="more">+${evs.length - fit}</div>` : ""}</div>`;
   }
   const inMonth = st.sel && st.sel.slice(0, 7) === dkey(year, month, 1).slice(0, 7);
   const sel = inMonth ? st.sel : null;
@@ -464,7 +535,9 @@ function renderCalendar() {
   let selHtml = `<div class="empty-msg">${T("Tap a day to see its events")}</div>`;
   if (sel) {
     const dt = new Date(sel + "T00:00:00"), lab = dayLabel(sel);
+    const its = dayItems(sel);
     selHtml = `<h2>${dayTitle(dt)}${lab ? ` <small>${lab}</small>` : ""}</h2>`
+      + (its.length ? `<div class="dayitems">${its.map((it) => `<div style="--c:${it.color};background:${it.color}22;color:${it.color}">${esc(it.label)}${(it.tip || []).map((l) => `<small>${esc(l)}</small>`).join("")}</div>`).join("")}</div>` : "")
       + (selEvs.length ? selEvs.map((e) => cardHtml(e)).join("") : `<div class="empty-msg">${T("No events on this day")}</div>`);
   }
   $("#main").innerHTML = heroHtml() + `<div class="weekdays">${WD.map((x) => `<div>${x}</div>`).join("")}</div>
@@ -656,6 +729,7 @@ function bindSwipe() {
 function setTab(t) { st.tab = t; saveView(); window.scrollTo(0, 0); render(); }
 $("#prev").onclick = () => shiftMonth(-1);
 $("#next").onclick = () => shiftMonth(1);
+$("#dispBtn").onclick = openDisplaySettings;
 $("#today").onclick = () => { const t = new Date(); st.year = t.getFullYear(); st.month = t.getMonth() + 1; st.sel = todayKey(); render(); };
 $("#tabCal").onclick = () => setTab("cal");
 $("#tabList").onclick = () => setTab("list");
@@ -680,6 +754,8 @@ $("#sheet").onclick = (e) => {
   if (e.target.id === "sheet") return closeDetail();
   const rf = e.target.closest("[data-rf]");
   if (rf && curEv) { st.rosterFilter = rf.dataset.rf; $("#rosterBox").innerHTML = rosterHtml(curEv); return; }
+  const db = e.target.closest("[data-disp]");
+  if (db) { setDisp(db.dataset.disp, !disp(db.dataset.disp)); openDisplaySettings(); return render(); }
   const ci = e.target.closest("[data-cls]");
   if (ci) return showClassNames(ci);
   const cp = e.target.closest("[data-copy]");
