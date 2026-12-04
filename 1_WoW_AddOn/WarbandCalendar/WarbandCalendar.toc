@@ -4,7 +4,7 @@
 ## Notes: Account-wide monthly calendar (every character's invites, log scores, event management)
 ## Notes-koKR: 월간 계정 달력 (모든 캐릭터의 초대 일정, 로그 점수, 관리 기능)
 ## Author: Youngjun
-## Version: 1.9
+## Version: 1.9.1
 ## SavedVariables: WarbandCalendarDB
 ## IconTexture: Interface\Icons\INV_Misc_Note_01
 

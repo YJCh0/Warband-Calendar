@@ -1,9 +1,11 @@
-## v1.9
+## v1.9.1
 
-- **New:** "Invite accepted players to group" button in the event detail window. Invites everyone who accepted, was confirmed or signed up (not your own characters) and converts the party to a raid automatically.
+- Clicking a day selects its top event right away (also from the Upcoming tab).
+- "Invite accepted players to group" is now only for the event's creator or moderators.
 
 ---
 
-- **새 기능:** 세부 창에 "수락한 사람 공격대 초대" 버튼. 수락·확정·신청한 사람(내 캐릭터 제외)을 한 번에 초대하고 파티를 공격대로 자동 전환해요.
+- 날짜를 누르면 그날 맨 위 일정이 바로 선택돼요 (다가오는 일정 탭에서도).
+- "수락한 사람 공격대 초대"는 일정을 만든 사람이나 관리자만 쓸 수 있어요.
 
-**Downloads:** `WarbandCalendar.exe` (PC program, no Python needed) · `WarbandCalendar-1.9.zip` (WoW add-on only) · `WarbandCalendar-Companion.zip` (everything)
+**Downloads:** `WarbandCalendar.exe` (PC program, no Python needed) · `WarbandCalendar-1.9.1.zip` (WoW add-on only) · `WarbandCalendar-Companion.zip` (everything)

@@ -262,6 +262,7 @@ local KO = { -- English -> Korean
     ["Warband Calendar"] = "전투부대 달력",
     ["Invite accepted players to group (%d)"] = "수락한 사람 공격대 초대 (%d명)",
     ["Can't send group invites during combat."] = "전투 중에는 공격대 초대를 보낼 수 없어요.",
+    ["Only the event's creator or a moderator can do this."] = "일정을 만든 사람이나 관리자만 쓸 수 있어요.",
     ["Only the group leader or an assistant can invite."] = "파티장이나 부공격대장만 초대할 수 있어요.",
     ["Everyone who accepted is already in your group."] = "수락한 사람이 모두 이미 그룹에 있어요.",
     ["Inviting %d accepted player(s) to the group..."] = "수락한 %d명을 그룹에 초대해요...",
@@ -1011,7 +1012,8 @@ for i = 1, 42 do
         c.slots[j] = s
     end
 
-    c:SetScript("OnClick", function(self) selDay = self.day; Refresh() end)
+    -- clicking a day shows that day (even from the Upcoming tab) with its top event selected
+    c:SetScript("OnClick", function(self) selDay = self.day; selKey = nil; f.panelMode = "day"; Refresh() end)
     cells[i] = c
 end
 
@@ -3110,11 +3112,12 @@ function PR.UpdateGroupButton()
     if not d.groupInv then return end
     local n = #PR.GroupTargets()
     d.groupInv:SetText(string.format(T("Invite accepted players to group (%d)"), n))
-    d.groupInv:SetShown(#(d.curList or {}) > 0)
+    d.groupInv:SetShown(canEdit and #(d.curList or {}) > 0)  -- creator / moderator of the live event only
     d.groupInv:SetEnabled(n > 0 and not (PR.GI and PR.GI.running))
 end
 
 function PR.GroupInvite()
+    if not canEdit then Say(T("Only the event's creator or a moderator can do this.")); return end
     if InCombatLockdown() then Say(T("Can't send group invites during combat.")); return end
     if IsInGroup() and not (UnitIsGroupLeader("player") or UnitIsGroupAssistant("player")) then
         Say(T("Only the group leader or an assistant can invite.")); return
