@@ -322,6 +322,15 @@ local KO = { -- English -> Korean
     [" · of %d"] = " · %d명 중",
     ["|cffc9cdd8avg|r"] = "|cffc9cdd8평균|r",
     ["|cffffd100Calendar display|r"] = "|cffffd100달력 표시|r",
+    ["Festivals"] = "축제",
+    ["PvP brawls"] = "PvP 난투",
+    ["Bonus events / Timewalking"] = "보너스 이벤트·시간여행",
+    ["Raid lockouts"] = "공격대 귀속",
+    ["Raid reset days"] = "레이드 초기화",
+    ["|cff4ee88aShow|r"] = "|cff4ee88a표시|r",
+    ["|cffff6060Hide|r"] = "|cffff6060숨김|r",
+    ["Raid reset"] = "레이드 초기화",
+    ["Lockouts end (%d)"] = "귀속 만료 (%d)",
     ["WoW festivals on the calendar: |cff4ee88aShow|r"] = "달력에 와우 축제: |cff4ee88a표시|r",
     ["WoW festivals on the calendar: |cffff6060Hide|r"] = "달력에 와우 축제: |cffff6060숨김|r",
     ["Log details in event window: |cff4ee88aOpen|r"] = "세부 창 로그 자세히: |cff4ee88a펼침|r",
@@ -687,19 +696,25 @@ local function SnapshotMonth(char, offset, isMe)
     local mi = C_Calendar.GetMonthInfo(offset)
     if not mi then return end
 
-    local total, found, hol = 0, {}, {}
+    local total, found, hol, lock = 0, {}, {}, {}
     for day = 1, mi.numDays do
         local n = C_Calendar.GetNumDayEvents(offset, day)
         total = total + n
         for i = 1, n do
             local ev = C_Calendar.GetDayEvent(offset, day, i)
-            if ev and ev.calendarType == "HOLIDAY" and ev.title and ev.title ~= "" then
-                -- the game's own festivals (same for every character): kept apart, shown only when turned on
+            local ct = ev and ev.calendarType
+            if (ct == "HOLIDAY" or ct == "RAID_RESET") and ev.title and ev.title ~= "" then
+                -- the game's own entries (same for every character): festivals, PvP brawls, bonus events, raid resets.
+                -- Kept apart from invites and drawn as ribbons when turned on in Settings → Calendar display
                 hol[day] = hol[day] or {}
                 local dup
-                for _, h in ipairs(hol[day]) do if h.t == ev.title then dup = true end end
-                -- seq: START / ONGOING / END (multi-day festivals are drawn as one ribbon across the days)
-                if not dup then tinsert(hol[day], { t = ev.title, s = ev.sequenceType }) end
+                for _, h in ipairs(hol[day]) do if h.t == ev.title and (h.r and true) == (ct == "RAID_RESET") then dup = true end end
+                -- s = START / ONGOING / END (multi-day entries run across the days)
+                if not dup then tinsert(hol[day], { t = ev.title, s = ev.sequenceType, r = (ct == "RAID_RESET") or nil }) end
+            elseif ct == "RAID_LOCKOUT" and ev.title then
+                -- this character's raid lockout ends that day
+                lock[day] = lock[day] or {}
+                tinsert(lock[day], { t = ev.title, d = ev.difficultyName })
             end
             if ev and ALLOWED[ev.calendarType] and ev.startTime then
                 local title = ev.title or ""
@@ -726,6 +741,8 @@ local function SnapshotMonth(char, offset, isMe)
     for day = 1, mi.numDays do
         char.events[DateKey(mi.year, mi.month, day)] = found[day]
         if DB.holidays then DB.holidays[DateKey(mi.year, mi.month, day)] = hol[day] end
+        char.lockouts = char.lockouts or {}
+        char.lockouts[DateKey(mi.year, mi.month, day)] = lock[day]
     end
 end
 
@@ -910,21 +927,95 @@ end
 -- Main frame
 ---------------------------------------------------------------------
 local f = CreateFrame("Frame", "WarbandCalendarFrame", UIParent, "BasicFrameTemplateWithInset")
--- the game's festival on a day: first { t = title, s = sequence }, count (nil when turned off or none). Setting: DB.settings.holidays
-function f.Holidays(y, m, d)
-    if not (DB and DB.settings.holidays and DB.holidays) then return nil end
-    local h = DB.holidays[DateKey(y, m, d)]
-    if not (h and h[1]) then return nil end
-    local first = h[1]
-    if type(first) == "string" then first = { t = first } end -- saved by 2.1
-    return first, #h
-end
--- one soft color per festival (picked from its name, so the same festival keeps its color)
-f.HOL_COLORS = { { 0.36, 0.78, 1.00 }, { 1.00, 0.52, 0.76 }, { 1.00, 0.78, 0.28 }, { 0.66, 0.54, 1.00 }, { 0.38, 0.90, 0.62 } }
+-- the game's own calendar entries, drawn as ribbons (Settings → Calendar display, all off by default)
+--   fest = festivals, brawl = PvP brawls, weekly = bonus events / timewalking, lock = raid lockouts end, reset = raid reset
+f.HOL_COLORS = { { 0.36, 0.78, 1.00 }, { 1.00, 0.52, 0.76 }, { 0.66, 0.54, 1.00 }, { 0.38, 0.90, 0.62 }, { 0.30, 0.86, 0.86 } }
+f.KIND_COLORS = { brawl = { 1.00, 0.40, 0.36 }, weekly = { 1.00, 0.78, 0.28 }, lock = { 0.84, 0.60, 1.00 }, reset = { 0.62, 0.70, 0.86 } }
+f.KIND_SETTING = { fest = "holidays", brawl = "showBrawl", weekly = "showWeekly", lock = "showLock", reset = "showReset" }
 function f.HolidayColor(title)
     local n = 0
     for i = 1, #title do n = (n * 31 + string.byte(title, i)) % 997 end
     return f.HOL_COLORS[n % #f.HOL_COLORS + 1]
+end
+function f.HolidayKind(h)
+    if h.r then return "reset" end
+    local t = string.lower(h.t or "")
+    if t:find("난투", 1, true) or t:find("brawl", 1, true) then return "brawl" end
+    for _, k in ipairs({ "보너스", "시간여행", "bonus", "timewalking" }) do
+        if t:find(k, 1, true) then return "weekly" end
+    end
+    return "fest"
+end
+function f.ShowKind(kind) return DB and DB.settings[f.KIND_SETTING[kind]] and true or false end
+-- everything to draw on one day: { key, label, kind, s, col, tip = { lines } }
+function f.DayItems(y, m, d)
+    local out = {}
+    if not DB then return out end
+    local dk = DateKey(y, m, d)
+    local resets = {}
+    for _, h in ipairs((DB.holidays and DB.holidays[dk]) or {}) do
+        if type(h) == "string" then h = { t = h } end -- saved by 2.1
+        local kind = f.HolidayKind(h)
+        if f.ShowKind(kind) then
+            if kind == "reset" then
+                resets[#resets + 1] = h.t
+            else
+                out[#out + 1] = { key = kind .. ":" .. h.t, label = h.t, kind = kind, s = h.s,
+                    col = f.KIND_COLORS[kind] or f.HolidayColor(h.t) }
+            end
+        end
+    end
+    if #resets > 0 then
+        out[#out + 1] = { key = "reset", label = T("Raid reset"), kind = "reset", col = f.KIND_COLORS.reset, tip = resets }
+    end
+    if f.ShowKind("lock") then
+        local byRaid, order = {}, {}
+        for ck, c in pairs(DB.chars) do
+            for _, l in ipairs((c.lockouts and c.lockouts[dk]) or {}) do
+                local name = l.t .. ((l.d and l.d ~= "") and (" (" .. l.d .. ")") or "")
+                if not byRaid[name] then byRaid[name] = {}; order[#order + 1] = name end
+                tinsert(byRaid[name], (string.match(ck, "^(.-)%-") or ck))
+            end
+        end
+        if #order > 0 then
+            table.sort(order)
+            local tip = {}
+            for _, n in ipairs(order) do table.sort(byRaid[n]); tip[#tip + 1] = n .. ": " .. table.concat(byRaid[n], ", ") end
+            out[#out + 1] = { key = "lock", label = string.format(T("Lockouts end (%d)"), #order), kind = "lock", col = f.KIND_COLORS.lock, tip = tip }
+        end
+    end
+    return out
+end
+-- give every entry a lane that it keeps for as long as it runs (so ribbons line up across days)
+function f.LayoutLanes(y, m, numDays)
+    local out, active = {}, {}
+    for day = 1, numDays do
+        local items, row, taken = f.DayItems(y, m, day), {}, {}
+        for _, it in ipairs(items) do
+            local ln = active[it.key]
+            if ln and not taken[ln] then row[ln] = it; taken[ln] = true; it.lane = ln end
+        end
+        for _, it in ipairs(items) do
+            if not it.lane then
+                local ln = 1
+                while taken[ln] do ln = ln + 1 end
+                row[ln] = it; taken[ln] = true; it.lane = ln
+            end
+        end
+        active = {}
+        local mx = 0
+        for ln, it in pairs(row) do active[it.key] = ln; if ln > mx then mx = ln end end
+        out[day] = { lanes = row, max = mx, items = items }
+    end
+    -- where a ribbon starts / ends (entries running in from the previous month keep going)
+    for day = 1, numDays do
+        for ln, it in pairs(out[day].lanes) do
+            local p, n = out[day - 1] and out[day - 1].lanes[ln], out[day + 1] and out[day + 1].lanes[ln]
+            it.first = not (p and p.key == it.key) and not (day == 1 and (it.s == "ONGOING" or it.s == "END"))
+            it.last = not (n and n.key == it.key) and not (day == numDays and (it.s == "ONGOING" or it.s == "START"))
+        end
+    end
+    return out
 end
 
 f:SetSize(FRAME_W, FRAME_H)
@@ -1030,12 +1121,20 @@ for i = 1, 42 do
     c.num:SetTextColor(1, 0.82, 0)
     c.more = FS(c, 13, "RIGHT")
     c.more:SetPoint("TOPRIGHT", -5, -4)
-    -- the game's festival (option): a soft ribbon behind the date row; multi-day festivals run across the days
-    c.holBar = c:CreateTexture(nil, "BORDER", nil, 1); c.holBar:Hide()
-    c.holCap = c:CreateTexture(nil, "BORDER", nil, 2); c.holCap:SetWidth(3); c.holCap:Hide() -- accent on the first day
-    c.hol = FS(c, 10, "LEFT")
-    c.hol:SetPoint("TOPLEFT", 24, -6); c.hol:SetWordWrap(false)
+    -- the game's own entries (festivals, brawls, lockouts...): soft ribbons, lane 1 behind the date row, more below it
+    c.lanes = {}
     c.col = col
+    c:SetScript("OnEnter", function(self)
+        if not (self.dayItems and #self.dayItems > 0) then return end
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:AddLine(string.format(T("%d/%d"), viewMonth, self.day or 0), 1, 0.82, 0)
+        for _, it in ipairs(self.dayItems) do
+            GameTooltip:AddLine(it.label, 0.55 + it.col[1] * 0.45, 0.55 + it.col[2] * 0.45, 0.55 + it.col[3] * 0.45)
+            for _, l in ipairs(it.tip or {}) do GameTooltip:AddLine("   " .. l, 0.85, 0.85, 0.88) end
+        end
+        GameTooltip:Show()
+    end)
+    c:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
     c.slots = {}
     for j = 1, 2 do
@@ -1349,6 +1448,61 @@ footer:SetWidth(PANEL_W); footer:SetTextColor(0.7, 0.7, 0.7)
 ---------------------------------------------------------------------
 -- Drawing
 ---------------------------------------------------------------------
+-- move a cell's two event slots down when ribbons take room (y0 = top of the first slot)
+function f.PlaceSlots(c, y0)
+    if c.y0 == y0 then return end
+    c.y0 = y0
+    for j, sl in ipairs(c.slots) do
+        local y = y0 - (j - 1) * (SLOT_H + 2)
+        sl.bg:ClearAllPoints()
+        sl.bg:SetPoint("TOPLEFT", c, "TOPLEFT", 1, y); sl.bg:SetPoint("TOPRIGHT", c, "TOPRIGHT", -1, y)
+        sl.time:ClearAllPoints(); sl.time:SetPoint("TOPLEFT", c, "TOPLEFT", 4, y - 3)
+        sl.lock:ClearAllPoints(); sl.lock:SetPoint("TOPRIGHT", c, "TOPRIGHT", -4, y - 5)
+        sl.warn:ClearAllPoints(); sl.warn:SetPoint("TOPRIGHT", c, "TOPRIGHT", -4, y - 19)
+        sl.name:ClearAllPoints(); sl.name:SetPoint("TOPLEFT", c, "TOPLEFT", 4, y - 18)
+    end
+end
+
+-- ribbons in a cell: lane 1 sits behind the date row, lanes 2+ stack below it (13 px each)
+function f.DrawLanes(c, lay, day, hasMore)
+    c.dayItems = lay and lay.items or nil
+    local used = {}
+    for ln, it in pairs((lay and lay.lanes) or {}) do
+        local top = (ln == 1) and -3 or (-21 - (ln - 2) * 13)
+        local h = (ln == 1) and 16 or 12
+        if -top + h <= CELL_H - 3 then -- lanes that don't fit stay in the tooltip
+            local L = c.lanes[ln]
+            if not L then
+                L = { bar = c:CreateTexture(nil, "BORDER", nil, 1), cap = c:CreateTexture(nil, "BORDER", nil, 2),
+                      text = FS(c, ln == 1 and 10 or 9, "LEFT") }
+                L.cap:SetWidth(3); L.text:SetWordWrap(false)
+                c.lanes[ln] = L
+            end
+            local hc = it.col
+            L.bar:ClearAllPoints()
+            L.bar:SetPoint("TOPLEFT", c, "TOPLEFT", it.first and 2 or 0, top)
+            -- +3 bridges the gap to the next day (not past the last column)
+            L.bar:SetPoint("BOTTOMRIGHT", c, "TOPRIGHT", (it.last or c.col == 6) and -2 or 3, top - h)
+            L.bar:SetColorTexture(hc[1], hc[2], hc[3], ln == 1 and 0.26 or 0.34)
+            L.cap:ClearAllPoints()
+            L.cap:SetPoint("TOPLEFT", L.bar, "TOPLEFT"); L.cap:SetPoint("BOTTOMLEFT", L.bar, "BOTTOMLEFT")
+            L.cap:SetColorTexture(hc[1], hc[2], hc[3], 0.95)
+            L.cap:SetShown(it.first)
+            -- the name on the first day, and again at the start of each week row / month
+            local named = it.first or c.col == 0 or day == 1
+            L.text:ClearAllPoints()
+            L.text:SetPoint("TOPLEFT", c, "TOPLEFT", ln == 1 and 24 or 6, top - (ln == 1 and 3 or 1))
+            L.text:SetWidth(CELL_W - (ln == 1 and (hasMore and 52 or 30) or 12))
+            L.text:SetTextColor(0.6 + hc[1] * 0.4, 0.6 + hc[2] * 0.4, 0.6 + hc[3] * 0.4)
+            L.text:SetText(named and it.label or "")
+            L.bar:Show(); used[ln] = true
+        end
+    end
+    for ln, L in pairs(c.lanes) do
+        if not used[ln] then L.bar:Hide(); L.cap:Hide(); L.text:SetText("") end
+    end
+end
+
 function Refresh()
     if not DB then return end
     if not viewMonth then GoToday() end
@@ -1364,6 +1518,7 @@ function Refresh()
     title:SetText(FmtMonth(viewYear, viewMonth))
     local t = C_DateAndTime.GetCurrentCalendarTime()
     local offset = info.firstWeekday - 1 -- 1 = Sunday
+    f.lanesLayout = f.LayoutLanes(viewYear, viewMonth, info.numDays)
 
     for i, c in ipairs(cells) do
         local day = i - offset
@@ -1376,8 +1531,13 @@ function Refresh()
             c.sel:SetShown(day == selDay)
 
             local list = GetDay(viewYear, viewMonth, day)
+            local lay = f.lanesLayout and f.lanesLayout[day]
+            local extra = lay and math.max(0, lay.max - 1) or 0
+            local fit = math.min(2, math.max(0, math.floor((CELL_H + 3 - 22 - extra * 13) / (SLOT_H + 2))))
+            f.PlaceSlots(c, -22 - extra * 13)
+            f.DrawLanes(c, lay, day, #list > fit)
             for j = 1, 2 do
-                local s, ev = c.slots[j], list[j]
+                local s, ev = c.slots[j], (j <= fit) and list[j] or nil
                 if ev then
                     local col = DiffColor(ev) or NEUTRAL
                     s.bg:SetColorTexture(col[1] * 0.62, col[2] * 0.62, col[3] * 0.62, 0.85) -- a bit darker so the text stands out
@@ -1392,29 +1552,7 @@ function Refresh()
                     s.bg:Hide(); s.time:SetText(""); s.name:SetText(""); s.lock:Hide(); s.warn:Hide()
                 end
             end
-            c.more:SetText(#list > 2 and ("+" .. (#list - 2)) or "")
-            local h, hn = f.Holidays(viewYear, viewMonth, day)
-            if h then
-                local hc = f.HolidayColor(h.t or "")
-                local first = h.s ~= "ONGOING" and h.s ~= "END"
-                local last = h.s ~= "ONGOING" and h.s ~= "START"
-                c.holBar:ClearAllPoints()
-                c.holBar:SetPoint("TOPLEFT", c, "TOPLEFT", first and 2 or 0, -3)
-                c.holBar:SetPoint("BOTTOMRIGHT", c, "TOPRIGHT", (last or c.col == 6) and -2 or 3, -19) -- +3 bridges the gap to the next day
-                c.holBar:SetColorTexture(hc[1], hc[2], hc[3], 0.26)
-                c.holBar:Show()
-                c.holCap:ClearAllPoints()
-                c.holCap:SetPoint("TOPLEFT", c.holBar, "TOPLEFT"); c.holCap:SetPoint("BOTTOMLEFT", c.holBar, "BOTTOMLEFT")
-                c.holCap:SetColorTexture(hc[1], hc[2], hc[3], 0.95)
-                c.holCap:SetShown(first)
-                -- the name on the first day, and again at the start of each week row / month
-                local named = first or c.col == 0 or day == 1
-                c.hol:SetWidth(CELL_W - (#list > 2 and 52 or 30))
-                c.hol:SetTextColor(0.55 + hc[1] * 0.45, 0.55 + hc[2] * 0.45, 0.55 + hc[3] * 0.45)
-                c.hol:SetText(named and ((h.t or "") .. ((hn or 1) > 1 and (" +" .. (hn - 1)) or "")) or "")
-            else
-                c.holBar:Hide(); c.holCap:Hide(); c.hol:SetText("")
-            end
+            c.more:SetText(#list > fit and ("+" .. (#list - fit)) or "")
         end
     end
 
@@ -4001,7 +4139,7 @@ AddFont(T("Damage numbers"), DAMAGE_TEXT_FONT)
 AddFont(T("Nameplates"), NAMEPLATE_FONT)
 
 S = CreateFrame("Frame", "WarbandCalendarSettings", UIParent, "BasicFrameTemplateWithInset")
-S:SetSize(840, 950)
+S:SetSize(840, 990)
 S:SetPoint("CENTER", 0, 30)
 S:SetFrameStrata("DIALOG")
 S:SetMovable(true); S:EnableMouse(true); S:SetClampedToScreen(true)
@@ -4347,15 +4485,23 @@ SButton(T("Open preset manager"), 24, -798, 170, function() PR.OpenManager() end
 
 -- ===== calendar display =====
 SLabel(T("|cffffd100Calendar display|r"), 24, -834, 16)
-S.holBtn = SButton("", 24, -862, 300, function()
-    DB.settings.holidays = not DB.settings.holidays or nil -- off by default
-    S.Refresh()
-    if f:IsShown() then Refresh() end
-end)
+-- the game's own entries, each on/off (all off by default)
+S.kindBtns = {}
+for i, k in ipairs({ { "holidays", T("Festivals") }, { "showBrawl", T("PvP brawls") }, { "showWeekly", T("Bonus events / Timewalking") },
+                     { "showLock", T("Raid lockouts") }, { "showReset", T("Raid reset days") } }) do
+    local key, label = k[1], k[2]
+    local b = SButton("", 24 + ((i - 1) % 3) * 264, -862 - math.floor((i - 1) / 3) * 32, 256, function()
+        DB.settings[key] = not DB.settings[key] or nil
+        S.Refresh()
+        if f:IsShown() then Refresh() end
+    end)
+    b.key, b.label = key, label
+    S.kindBtns[#S.kindBtns + 1] = b
+end
 
-SButton(T("Reset to defaults"), 24, -906, 170, ResetSettings)
+SButton(T("Reset to defaults"), 24, -944, 170, ResetSettings)
 -- language: auto (game client) -> 한국어 -> English; applies after /reload
-S.langBtn = SButton("", 210, -906, 250, function()
+S.langBtn = SButton("", 210, -944, 250, function()
     local cur = DB.settings.lang
     DB.settings.lang = (cur == nil and "ko") or (cur == "ko" and "en") or nil
     S.Refresh()
@@ -4368,11 +4514,11 @@ StaticPopupDialogs["WARBANDCAL_RELOAD"] = {
     timeout = 0, whileDead = true, hideOnEscape = true,
 }
 -- the game's own calendar button (minimap clock / keybind) opens Warband Calendar instead
-S.replaceBtn = SButton("", 468, -906, 214, function()
+S.replaceBtn = SButton("", 468, -944, 214, function()
     if DB.settings.replaceCal == false then DB.settings.replaceCal = nil else DB.settings.replaceCal = false end
     S.Refresh()
 end)
-SButton(T("Close"), 690, -906, 120, function() S:Hide() end)
+SButton(T("Close"), 690, -944, 120, function() S:Hide() end)
 
 function S.Refresh()
     if not DB then return end
@@ -4395,7 +4541,9 @@ function S.Refresh()
     for _, b in ipairs(S.presetBtns or {}) do
         b:SetText(DB.settings[b.key] == false and b.offText or b.onText)
     end
-    S.holBtn:SetText(DB.settings.holidays and T("WoW festivals on the calendar: |cff4ee88aShow|r") or T("WoW festivals on the calendar: |cffff6060Hide|r"))
+    for _, b in ipairs(S.kindBtns) do
+        b:SetText(b.label .. ": " .. (DB.settings[b.key] and T("|cff4ee88aShow|r") or T("|cffff6060Hide|r")))
+    end
     S.replaceBtn:SetText(DB.settings.replaceCal == false and T("Game calendar: |cffff6060Blizzard|r") or T("Game calendar: |cff4ee88aWarband|r"))
     local l = DB.settings.lang
     S.langBtn:SetText("Language / 언어: " .. ((l == "ko" and "한국어") or (l == "en" and "English")
@@ -4403,7 +4551,7 @@ function S.Refresh()
 end
 S:SetScript("OnShow", function()
     local h = UIParent:GetHeight() or 1080
-    S:SetScale(math.min(1, (h * 0.96) / 950)) -- shrink the window on short screens so everything fits
+    S:SetScale(math.min(1, (h * 0.96) / 990)) -- shrink the window on short screens so everything fits
     S.Refresh()
 end)
 end -- BuildSettings
