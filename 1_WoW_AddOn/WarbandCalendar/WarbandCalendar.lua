@@ -31,7 +31,7 @@ local KO = { -- English -> Korean
     ["%dh %dm"] = "%d시간 %d분",
     ["%dm"] = "%d분",
     ["%ds"] = "%d초",
-    ["%s %d  %s %d  %s %d  |cffc9cdd8No reply %d|r  (total %d)"] = "%s %d  %s %d  %s %d  |cffc9cdd8응답없음 %d|r  (총 %d명)",
+    ["%s %d  %s %d  %s %d  |cffc9cdd8No reply %d|r  (%d)"] = "%s %d  %s %d  %s %d  |cffc9cdd8응답없음 %d|r  (총 %d명)",
     ["%s %d  (%s %d · %s %d · %s %d)"] = "%s %d명  (%s %d · %s %d · %s %d)",
     ["%s - last synced %s"] = "%s - 마지막 동기화 %s",
     ["%s => %s (difficulty ID %s)"] = "%s => %s (난이도 ID %s)",
@@ -287,7 +287,7 @@ local KO = { -- English -> Korean
     ["some %s scores"] = "일부 %s 점수",
     ["weeks"] = "주",
     ["|cff66ccffNote|r"] = "|cff66ccff메모|r",
-    ["|cff6fdc8cEvery class is covered|r"] = "|cff6fdc8c모든 직업이 1명 이상이에요|r",
+    ["|cff6fdc8cEvery class is covered|r"] = "|cff6fdc8c모든 직업 있어요|r",
     ["|cff6fdc8cFull|r"] = "|cff6fdc8c인원 충족|r",
     ["|cff6fdc8cIn progress|r"] = "|cff6fdc8c진행 중|r",
     ["|cff777777(No description)|r"] = "|cff777777(작성된 메모가 없어요)|r",
@@ -313,6 +313,16 @@ local KO = { -- English -> Korean
     ["|cffb0b0b8Joined|r |cff%s%d/%d|r"] = "|cffb0b0b8공대 수락|r |cff%s%d/%d|r",
     ["|cfff07272Delete event|r"] = "|cfff07272일정 삭제|r",
     ["|cfff07272Missing classes ("] = "|cfff07272필요 직업 (",
+    ["|cfff07272Missing classes %d|r"] = "|cfff07272없는 직업 %d|r",
+    ["|cffffd100[-] Log details|r"] = "|cffffd100[-] 로그 자세히|r",
+    ["|cffffd100[+] Log details|r"] = "|cffffd100[+] 로그 자세히|r",
+    ["Nobody accepted yet"] = "아직 수락한 사람이 없어요",
+    ["|cffffd100Calendar display|r"] = "|cffffd100달력 표시|r",
+    ["WoW festivals on the calendar: |cff6fdc8cShow|r"] = "달력에 와우 축제: |cff6fdc8c표시|r",
+    ["WoW festivals on the calendar: |cffff6060Hide|r"] = "달력에 와우 축제: |cffff6060숨김|r",
+    ["Log details in event window: |cff6fdc8cOpen|r"] = "세부 창 로그 자세히: |cff6fdc8c펼침|r",
+    ["Log details in event window: |cffffd100Folded|r"] = "세부 창 로그 자세히: |cffffd100접힘|r",
+    ["Accepted %d"] = "수락 %d명",
     ["|cfff07272Remove invite|r"] = "|cfff07272초대 취소|r",
     ["|cfff07272Short "] = "|cfff07272부족 ",
     ["|cffff6060Delete|r"] = "|cffff6060삭제|r",
@@ -673,12 +683,19 @@ local function SnapshotMonth(char, offset, isMe)
     local mi = C_Calendar.GetMonthInfo(offset)
     if not mi then return end
 
-    local total, found = 0, {}
+    local total, found, hol = 0, {}, {}
     for day = 1, mi.numDays do
         local n = C_Calendar.GetNumDayEvents(offset, day)
         total = total + n
         for i = 1, n do
             local ev = C_Calendar.GetDayEvent(offset, day, i)
+            if ev and ev.calendarType == "HOLIDAY" and ev.title and ev.title ~= "" then
+                -- the game's own festivals (same for every character): kept apart, shown only when turned on
+                hol[day] = hol[day] or {}
+                local dup
+                for _, t in ipairs(hol[day]) do if t == ev.title then dup = true end end
+                if not dup then tinsert(hol[day], ev.title) end
+            end
             if ev and ALLOWED[ev.calendarType] and ev.startTime then
                 local title = ev.title or ""
                 local status = ev.inviteStatus
@@ -703,6 +720,7 @@ local function SnapshotMonth(char, offset, isMe)
     if total == 0 then return end
     for day = 1, mi.numDays do
         char.events[DateKey(mi.year, mi.month, day)] = found[day]
+        if DB.holidays then DB.holidays[DateKey(mi.year, mi.month, day)] = hol[day] end
     end
 end
 
@@ -887,6 +905,13 @@ end
 -- Main frame
 ---------------------------------------------------------------------
 local f = CreateFrame("Frame", "WarbandCalendarFrame", UIParent, "BasicFrameTemplateWithInset")
+-- the game's festivals on a day, as text (nil when turned off or none). Setting: DB.settings.holidays
+function f.Holidays(y, m, d)
+    if not (DB and DB.settings.holidays and DB.holidays) then return nil end
+    local h = DB.holidays[DateKey(y, m, d)]
+    return (h and #h > 0) and table.concat(h, ", ") or nil
+end
+
 f:SetSize(FRAME_W, FRAME_H)
 f:SetPoint("CENTER")
 f:SetMovable(true)
@@ -990,6 +1015,9 @@ for i = 1, 42 do
     c.num:SetTextColor(1, 0.82, 0)
     c.more = FS(c, 13, "RIGHT")
     c.more:SetPoint("TOPRIGHT", -5, -4)
+    c.hol = FS(c, 10, "LEFT") -- the game's festival (option)
+    c.hol:SetPoint("TOPLEFT", 26, -6); c.hol:SetWordWrap(false)
+    c.hol:SetTextColor(0.55, 0.85, 1)
 
     c.slots = {}
     for j = 1, 2 do
@@ -1347,6 +1375,8 @@ function Refresh()
                 end
             end
             c.more:SetText(#list > 2 and ("+" .. (#list - 2)) or "")
+            c.hol:SetWidth(CELL_W - (#list > 2 and 56 or 34))
+            c.hol:SetText(f.Holidays(viewYear, viewMonth, day) or "")
         end
     end
 
@@ -1570,13 +1600,73 @@ d.memoDel:SetScript("OnClick", function() SaveMemo(true) end)
 -- summary
 d.sumStatus = FS(dui, 14, "LEFT"); d.sumStatus:SetPoint("TOPLEFT", 16, -330); d.sumStatus:SetWidth(LEFT_W)
 d.sumTarget = FS(dui, 14, "LEFT"); d.sumTarget:SetPoint("TOPLEFT", 16, -352); d.sumTarget:SetWidth(LEFT_W)
-d.sumLog = FS(dui, 14, "LEFT");    d.sumLog:SetPoint("TOPLEFT", 16, -374);    d.sumLog:SetWidth(LEFT_W)
-d.sumRole = FS(dui, 14, "LEFT");   d.sumRole:SetPoint("TOPLEFT", 16, -396);   d.sumRole:SetWidth(LEFT_W)
-d.sumClass = FS(dui, 14, "LEFT");  d.sumClass:SetPoint("TOPLEFT", 16, -418)
-d.sumClass:SetSize(LEFT_W, 48); d.sumClass:SetJustifyV("TOP"); d.sumClass:SetWordWrap(true)
 
-d.sumMissing = FS(dui, 14, "LEFT"); d.sumMissing:SetPoint("TOPLEFT", 16, -470)
-d.sumMissing:SetSize(LEFT_W, 44); d.sumMissing:SetJustifyV("TOP"); d.sumMissing:SetWordWrap(true)
+-- every class as an icon (like the game's calendar): accepted classes in color with a count, missing ones in gray
+local CLASS_TEX = "Interface\\GLUES\\CHARACTERCREATE\\UI-CHARACTERCREATE-CLASSES"
+local CLASS_TC = {
+    WARRIOR = { 0, 0.25, 0, 0.25 }, MAGE = { 0.25, 0.49609375, 0, 0.25 }, ROGUE = { 0.49609375, 0.7421875, 0, 0.25 },
+    DRUID = { 0.7421875, 0.98828125, 0, 0.25 }, HUNTER = { 0, 0.25, 0.25, 0.5 }, SHAMAN = { 0.25, 0.49609375, 0.25, 0.5 },
+    PRIEST = { 0.49609375, 0.7421875, 0.25, 0.5 }, WARLOCK = { 0.7421875, 0.98828125, 0.25, 0.5 },
+    PALADIN = { 0, 0.25, 0.5, 0.75 }, DEATHKNIGHT = { 0.25, 0.49609375, 0.5, 0.75 }, MONK = { 0.49609375, 0.7421875, 0.5, 0.75 },
+    DEMONHUNTER = { 0.7421875, 0.98828125, 0.5, 0.75 }, EVOKER = { 0, 0.25, 0.75, 1 },
+}
+d.classIcons = {}
+for i, class in ipairs(ALL_CLASSES) do
+    local b = CreateFrame("Frame", nil, d)
+    b:SetSize(26, 26)
+    b:SetPoint("TOPLEFT", d, "TOPLEFT", 16 + (i - 1) * 29, -376)
+    b.icon = b:CreateTexture(nil, "ARTWORK")
+    b.icon:SetAllPoints()
+    local atlas = "classicon-" .. string.lower(class)
+    if C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(atlas) then
+        b.icon:SetAtlas(atlas)
+    else
+        local tc = (CLASS_ICON_TCOORDS and CLASS_ICON_TCOORDS[class]) or CLASS_TC[class]
+        b.icon:SetTexture(CLASS_TEX); b.icon:SetTexCoord(tc[1], tc[2], tc[3], tc[4])
+    end
+    b.count = b:CreateFontString(nil, "OVERLAY")
+    b.count:SetFont(FONT, 12, "OUTLINE"); b.count:SetPoint("BOTTOMRIGHT", 2, -1)
+    b.class = class
+    b:EnableMouse(true)
+    b:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        local nm = (LOCALIZED_CLASS_NAMES_MALE and LOCALIZED_CLASS_NAMES_MALE[class]) or class
+        local col = RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]
+        GameTooltip:AddLine(nm, col and col.r or 1, col and col.g or 1, col and col.b or 1)
+        local names = self.names or {}
+        if #names == 0 then
+            GameTooltip:AddLine(T("Nobody accepted yet"), 0.6, 0.6, 0.6)
+        else
+            GameTooltip:AddLine(string.format(T("Accepted %d"), #names), 0.43, 0.86, 0.55)
+            for _, n in ipairs(names) do GameTooltip:AddLine(n, 1, 1, 1) end
+        end
+        GameTooltip:Show()
+    end)
+    b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    d.classIcons[i] = b
+end
+
+-- fold/unfold the log details (remembered: DB.settings.sumOpen)
+d.moreBtn = CreateFrame("Button", nil, d)
+d.moreBtn:SetSize(LEFT_W, 20)
+d.moreBtn:SetPoint("TOPLEFT", d, "TOPLEFT", 16, -408)
+d.moreTxt = FS(d.moreBtn, 13, "LEFT"); d.moreTxt:SetPoint("LEFT", 0, 0)
+d.sumMissing = FS(d.moreBtn, 13, "RIGHT"); d.sumMissing:SetPoint("RIGHT", -4, 0)
+d.moreBtn:SetScript("OnClick", function()
+    DB.settings.sumOpen = not DB.settings.sumOpen or nil
+    d.ApplyFold()
+    local st = WarbandCalendarSettings -- created further down
+    if st and st:IsShown() and st.Refresh then st.Refresh() end
+end)
+d.moreBtn:SetScript("OnEnter", function() d.moreTxt:SetAlpha(0.75) end)
+d.moreBtn:SetScript("OnLeave", function() d.moreTxt:SetAlpha(1) end)
+d.sumLog = FS(dui, 14, "LEFT");    d.sumLog:SetPoint("TOPLEFT", 16, -432);    d.sumLog:SetWidth(LEFT_W)
+d.sumRole = FS(dui, 14, "LEFT");   d.sumRole:SetPoint("TOPLEFT", 16, -454);   d.sumRole:SetWidth(LEFT_W)
+function d.ApplyFold()
+    local open = DB and DB.settings.sumOpen and true or false
+    d.moreTxt:SetText(open and T("|cffffd100[-] Log details|r") or T("|cffffd100[+] Log details|r"))
+    d.sumLog:SetShown(open); d.sumRole:SetShown(open)
+end
 d.note = FS(dui, 12, "LEFT"); d.note:SetPoint("BOTTOMLEFT", d, "BOTTOMLEFT", 16, 18)
 d.note:SetSize(LEFT_W, 64); d.note:SetJustifyV("BOTTOM"); d.note:SetWordWrap(true)
 
@@ -1806,7 +1896,7 @@ local function FillDetail(data)
         end
     end
 
-    d.sumStatus:SetText(string.format(T("%s %d  %s %d  %s %d  |cffc9cdd8No reply %d|r  (total %d)"),
+    d.sumStatus:SetText(string.format(T("%s %d  %s %d  %s %d  |cffc9cdd8No reply %d|r  (%d)"),
         Paint(T("Accepted"), "accept"), cnt.accept, Paint(T("Tentative"), "tentative"), cnt.tentative,
         Paint(T("Declined"), "decline"), cnt.decline, cnt.pending, #list))
 
@@ -1872,28 +1962,29 @@ local function FillDetail(data)
     end
     d.sumRole:SetText(#rp > 0 and table.concat(rp, "   ") or T("|cff777777Average by role: log data needed|r"))
 
-    local function LocalClass(c) return (LOCALIZED_CLASS_NAMES_MALE and LOCALIZED_CLASS_NAMES_MALE[c]) or c end
-    local cc = {}
-    for class, n in pairs(classCount) do cc[#cc + 1] = { class = class, n = n } end
-    table.sort(cc, function(a, b) if a.n ~= b.n then return a.n > b.n end return a.class < b.class end)
-    local parts = {}
-    for _, c in ipairs(cc) do parts[#parts + 1] = ColoredName(LocalClass(c.class), c.class) .. " " .. c.n end
-    d.sumClass:SetText(#parts > 0 and (T("Classes (accepted): ") .. table.concat(parts, "  ")) or "")
-
-    -- at least one of every class → show the missing ones
+    -- class icons: color + count for accepted classes, gray for missing ones (names in the tooltip)
+    local classNames, missingN = {}, 0
+    for _, p in ipairs(list) do
+        if p.class and Kind(p.status) == "accept" then
+            classNames[p.class] = classNames[p.class] or {}
+            tinsert(classNames[p.class], ShortName(p.full or p.name))
+        end
+    end
+    for _, b in ipairs(d.classIcons) do
+        local n = classCount[b.class] or 0
+        b.names = classNames[b.class]
+        b.icon:SetDesaturated(n == 0)
+        b.icon:SetAlpha(n == 0 and 0.3 or 1)
+        b.count:SetText(n > 0 and tostring(n) or "")
+        if n == 0 then missingN = missingN + 1 end
+    end
+    -- raids want at least one of every class → count the missing ones
     if diff then
-        local missing = {}
-        for _, c in ipairs(ALL_CLASSES) do
-            if not classCount[c] then missing[#missing + 1] = ColoredName(LocalClass(c), c) end
-        end
-        if #missing > 0 then
-            d.sumMissing:SetText(T("|cfff07272Missing classes (") .. #missing .. "):|r " .. table.concat(missing, ", "))
-        else
-            d.sumMissing:SetText(T("|cff6fdc8cEvery class is covered|r"))
-        end
+        d.sumMissing:SetText(missingN > 0 and string.format(T("|cfff07272Missing classes %d|r"), missingN) or T("|cff6fdc8cEvery class is covered|r"))
     else
         d.sumMissing:SetText("")
     end
+    d.ApplyFold()
 
     -- invitee rows (everyone; scrolls when it overflows)
     d.content:SetHeight(math.max(#list * ROW_H, 1))
@@ -3840,7 +3931,7 @@ AddFont(T("Damage numbers"), DAMAGE_TEXT_FONT)
 AddFont(T("Nameplates"), NAMEPLATE_FONT)
 
 S = CreateFrame("Frame", "WarbandCalendarSettings", UIParent, "BasicFrameTemplateWithInset")
-S:SetSize(840, 880)
+S:SetSize(840, 950)
 S:SetPoint("CENTER", 0, 30)
 S:SetFrameStrata("DIALOG")
 S:SetMovable(true); S:EnableMouse(true); S:SetClampedToScreen(true)
@@ -4183,9 +4274,22 @@ SLabel(T("|cff9a9aa8Event template = title, raid, difficulty, time, description.
     .. T("With main/bench split you can invite 'main only' or 'everyone'.|r"), 24, -778, 11):SetWidth(790)
 SButton(T("Open preset manager"), 24, -798, 170, function() PR.OpenManager() end)
 
-SButton(T("Reset to defaults"), 24, -840, 170, ResetSettings)
+-- ===== calendar display =====
+SLabel(T("|cffffd100Calendar display|r"), 24, -834, 16)
+S.holBtn = SButton("", 24, -862, 300, function()
+    DB.settings.holidays = not DB.settings.holidays or nil -- off by default
+    S.Refresh()
+    if f:IsShown() then Refresh() end
+end)
+S.foldBtn = SButton("", 332, -862, 330, function()
+    DB.settings.sumOpen = not DB.settings.sumOpen or nil
+    S.Refresh()
+    if d.ApplyFold then d.ApplyFold() end
+end)
+
+SButton(T("Reset to defaults"), 24, -906, 170, ResetSettings)
 -- language: auto (game client) -> 한국어 -> English; applies after /reload
-S.langBtn = SButton("", 210, -840, 250, function()
+S.langBtn = SButton("", 210, -906, 250, function()
     local cur = DB.settings.lang
     DB.settings.lang = (cur == nil and "ko") or (cur == "ko" and "en") or nil
     S.Refresh()
@@ -4198,11 +4302,11 @@ StaticPopupDialogs["WARBANDCAL_RELOAD"] = {
     timeout = 0, whileDead = true, hideOnEscape = true,
 }
 -- the game's own calendar button (minimap clock / keybind) opens Warband Calendar instead
-S.replaceBtn = SButton("", 468, -840, 214, function()
+S.replaceBtn = SButton("", 468, -906, 214, function()
     if DB.settings.replaceCal == false then DB.settings.replaceCal = nil else DB.settings.replaceCal = false end
     S.Refresh()
 end)
-SButton(T("Close"), 690, -840, 120, function() S:Hide() end)
+SButton(T("Close"), 690, -906, 120, function() S:Hide() end)
 
 function S.Refresh()
     if not DB then return end
@@ -4225,6 +4329,8 @@ function S.Refresh()
     for _, b in ipairs(S.presetBtns or {}) do
         b:SetText(DB.settings[b.key] == false and b.offText or b.onText)
     end
+    S.holBtn:SetText(DB.settings.holidays and T("WoW festivals on the calendar: |cff6fdc8cShow|r") or T("WoW festivals on the calendar: |cffff6060Hide|r"))
+    S.foldBtn:SetText(DB.settings.sumOpen and T("Log details in event window: |cff6fdc8cOpen|r") or T("Log details in event window: |cffffd100Folded|r"))
     S.replaceBtn:SetText(DB.settings.replaceCal == false and T("Game calendar: |cffff6060Blizzard|r") or T("Game calendar: |cff6fdc8cWarband|r"))
     local l = DB.settings.lang
     S.langBtn:SetText("Language / 언어: " .. ((l == "ko" and "한국어") or (l == "en" and "English")
@@ -4232,7 +4338,7 @@ function S.Refresh()
 end
 S:SetScript("OnShow", function()
     local h = UIParent:GetHeight() or 1080
-    S:SetScale(math.min(1, (h * 0.96) / 880)) -- shrink the window on short screens so everything fits
+    S:SetScale(math.min(1, (h * 0.96) / 950)) -- shrink the window on short screens so everything fits
     S.Refresh()
 end)
 end -- BuildSettings
@@ -4292,6 +4398,7 @@ f:SetScript("OnEvent", function(self, event, arg1)
             DB.info = DB.info or {}     -- event key → { label, diffId, etype }
             DB.roster = DB.roster or {} -- event key → { updated, list = { {n, c, s} } }
             DB.memos = DB.memos or {}   -- event key → my private note
+            DB.holidays = DB.holidays or {} -- date key → { festival title, ... } (the game's own holidays)
             DB.logOv = DB.logOv or {}   -- event key → { label, diffId } manual log basis
             DB.seen = DB.seen or {}     -- unanswered events already announced
             DB.settings = DB.settings or {}

@@ -93,7 +93,8 @@ Copy `1_WoW_AddOn/WarbandCalendar` to `World of Warcraft/_retail_/Interface/AddO
 
 ### Calendar
 - **Invites of all your characters** merged into one calendar. (Log in on each character at least once.)
-- **Built-in WoW events** such as holidays and raid resets are hidden. Only calendar invites (personal, guild, community) show.
+- **Built-in WoW events** such as raid resets are hidden. Only calendar invites (personal, guild, community) show.
+- **WoW festivals** (Darkmoon Faire, holidays) can be shown as a small blue name in each day: **Settings → Calendar display → WoW festivals on the calendar** (off by default).
 - Each day cell shows **time + title**, and below it **your accepted character** (class color).
 - **Events with the same day, time and title** are kept **apart** by event ID. Same titles get numbers like `Mythic #1`, `Mythic #2`. (The same event seen by different characters is merged.) If **each event shows up twice per character**, type `/wcal merge` (events with the same title and time are merged).
 - **Overlap warning**: two or more events at the same time get an orange `Overlap` in the day cell, `[Overlap]` in the list and `N more event(s) at the same time` in the detail window. Saving an event at a time that is already taken asks first, and **events you accepted / are tentative for that overlap** trigger an alert.
@@ -111,8 +112,8 @@ Two tabs at the top of the panel.
 - **Left**: title (difficulty color), date and time, raid/dungeon, creator, description (scrolls), your private note, summary
   - count per response (accepted / tentative / declined / no reply)
   - **target size**: mythic 20, heroic/normal 30 → "Short N / Full / Over N"
-  - **average log score** and **average per role (tank/healer/dps)**
-  - **accepted per class** (class colors) and **missing classes** (no accepted player, red)
+  - **class icons** for all 13 classes, like the game's calendar: classes with accepted players in color with a count, missing classes in gray. Hover an icon for the names. On the right: **Missing classes N** (raids).
+  - **[+] Log details** folds out the **average log score** and **average per role (tank/healer/dps)**. Folded by default; the choice is remembered (also in Settings → Calendar display).
 - **Top right**: the **log basis** (which raid/difficulty the scores use) and the **`Set basis`** button. See [Log scores](#log-scores) below.
 - **Right**: **every** invitee (scrolls when long) — name | avg log | status (accepted green / tentative orange / declined red)
   - Role tags are colored: **[Tank] blue / [Healer] green / [DPS] red** (the per-role averages use the same colors). Roles need log data.
@@ -217,6 +218,10 @@ While the add-on runs it alerts you with a **chat message + on-screen alert + so
 ## Settings window
 
 Open it with the **Settings** button above the calendar, `/wcal config`, or Shift + right-click on the minimap button.
+
+**Calendar display**
+- **WoW festivals on the calendar**: Show / Hide (default Hide)
+- **Log details in event window**: Open / Folded (default Folded)
 
 **Alerts**
 - alerts on/off
@@ -419,7 +424,7 @@ On the program's **Mobile** page:
 
 ## Updates (GitHub releases)
 
-New versions are published as *releases* of the GitHub repository **[YJCh0/Warband-Calendar](https://github.com/YJCh0/Warband-Calendar/releases)**. The program checks for the latest release at start and every 6 hours and shows **"New version available · 1.9 → 2.0"** at the top of the window.
+New versions are published as *releases* of the GitHub repository **[YJCh0/Warband-Calendar](https://github.com/YJCh0/Warband-Calendar/releases)**. The program checks for the latest release at start and every 6 hours and shows **"New version available · 2.0 → 2.1"** at the top of the window.
 
 **For users**
 - Using the exe: **Update now** → it downloads the new exe, swaps itself and restarts. Settings, keys and Drive setup stay.
@@ -437,7 +442,7 @@ New versions are published as *releases* of the GitHub repository **[YJCh0/Warba
 
 **Publishing a new version (every time)**
 1. Upload the changed files (**Add file → Upload files**, same locations).
-2. **Releases → Draft a new release** → type a **higher** tag such as `v2.0` under *Choose a tag* → title and notes → **Publish release**.
+2. **Releases → Draft a new release** → type a **higher** tag such as `v2.1` under *Choose a tag* → title and notes → **Publish release**.
 3. The **Actions** tab runs "Release build" (about 5 minutes). Then `WarbandCalendar.exe` and `WarbandCalendar-Companion.zip` are attached to the release. Users are notified only after the exe is attached.
    - The version number comes from the tag and is written into the program and the add-on (`.toc`). No need to edit it in the code.
    - A red ✗ means it failed; click it and capture the error. **Re-run jobs** retries without deleting the release.

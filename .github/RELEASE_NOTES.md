@@ -1,13 +1,13 @@
-## v2.0
+## v2.1
 
-- **New:** clicking a day opens its top event right away (in game and in the PC program).
-- **New:** "Leave event" for events you were invited to. It removes the event from your calendar only; the event and everyone else's invites stay. Only the creator sees "Delete event".
-- **Change:** "Invite accepted players to group" only shows for the event's creator or moderators.
+- **New:** the event window shows all 13 classes as icons, like the game's calendar. Classes with accepted players are in color with a count; missing ones are gray. Hover for names.
+- **New:** "[+] Log details" folds the log average and per-role averages away (folded by default, remembered).
+- **New:** Settings → Calendar display → show the game's festivals (Darkmoon Faire, holidays) on the calendar. Off by default.
 
 ---
 
-- **새 기능:** 날짜를 누르면 그날 맨 위 일정이 바로 열려요 (게임과 PC 프로그램 모두).
-- **새 기능:** 초대받은 일정에 "일정에서 빠지기" 버튼. 내 달력에서만 사라지고 일정과 다른 사람들의 초대는 그대로예요. "일정 삭제"는 만든 사람에게만 보여요.
-- **변경:** "수락한 사람 공격대 초대"는 일정을 만든 사람과 관리자에게만 보여요.
+- **새 기능:** 세부 창에 기본 달력처럼 13개 직업 아이콘. 수락한 직업은 색과 인원 수, 없는 직업은 회색이에요. 마우스를 올리면 이름이 나와요.
+- **새 기능:** "[+] 로그 자세히"로 평균 로그·역할별 평균을 접고 펼 수 있어요 (기본 접힘, 상태 기억).
+- **새 기능:** 설정 → 달력 표시 → 와우 축제(다크문 축제, 명절 이벤트)를 달력에 표시. 기본은 꺼짐.
 
-**Downloads:** `WarbandCalendar.exe` (PC program, no Python needed) · `WarbandCalendar-2.0.zip` (WoW add-on only) · `WarbandCalendar-Companion.zip` (everything)
+**Downloads:** `WarbandCalendar.exe` (PC program, no Python needed) · `WarbandCalendar-2.1.zip` (WoW add-on only) · `WarbandCalendar-Companion.zip` (everything)
