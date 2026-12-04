@@ -35,7 +35,7 @@ import i18n
 from i18n import T
 
 APP_NAME = "WarbandCalendar"
-VERSION = "1.7"                                    # same number as the GitHub release tag (v1.7); the release build fills it in from the tag
+VERSION = "1.8"                                    # same number as the GitHub release tag (v1.8); the release build fills it in from the tag
 HERE = os.path.dirname(os.path.abspath(__file__))
 BUNDLE = getattr(sys, "_MEIPASS", HERE)           # where bundled files are unpacked when built with PyInstaller
 FROZEN = bool(getattr(sys, "frozen", False))
@@ -403,7 +403,8 @@ def set_autostart(enable, target_dir=None):
     cmd = '"' + " ".join([q(prog)] + [q(a) for a in args] + ["--minimized"]) + '"'
     vb = lambda x: x.replace('"', '""')
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path, "w", encoding="utf-8", newline="") as fh:
+    # Windows Script Host can't read UTF-8; UTF-16 with a BOM keeps non-English folder names (e.g. 바탕 화면) intact
+    with open(path, "w", encoding="utf-16", newline="") as fh:
         # if the program was moved or deleted, end quietly instead of showing a script error
         fh.write("On Error Resume Next\r\n"
                  'Set fso = CreateObject("Scripting.FileSystemObject")\r\n'
@@ -422,8 +423,12 @@ def refresh_autostart():
         return False
     try:
         prog = autostart_target()[0]
-        with open(path, encoding="utf-8", errors="replace") as fh:
-            body = fh.read()
+        with open(path, "rb") as fh:
+            raw = fh.read()
+        if not raw.startswith(b"\xff\xfe"):              # older UTF-8 file → rewrite
+            set_autostart(True)
+            return True
+        body = raw.decode("utf-16", errors="replace")
         if prog in body.replace('""', '"') and "On Error Resume Next" in body:
             return False
         set_autostart(True)
@@ -880,6 +885,19 @@ def restart_command(extra=("--restart",)):
     return [sys.executable, os.path.abspath(__file__)] + keep + list(extra)
 
 
+def bind_server(port, handler):
+    """Open the local server. If Windows refuses the port (WinError 10013: reserved by Hyper-V/WSL
+    after a reboot, or WinError 10048: used by another program), try other ports. Returns (server, port)."""
+    tried = []
+    for p in [port] + [x for x in list(range(8765, 8776)) + [18765, 28765, 38765] if x != port] + [0]:
+        try:
+            srv = ThreadingHTTPServer(("0.0.0.0", p), handler)
+            return srv, srv.server_address[1], tried
+        except OSError as exc:
+            tried.append(f"{p}: {exc.__class__.__name__}")
+    raise OSError(T("Couldn't open a local port ({0}).", ", ".join(tried)))
+
+
 def already_running(port):
     try:
         with urllib.request.urlopen(f"http://127.0.0.1:{port}/app/api/ping", timeout=1.5) as r:
@@ -948,9 +966,14 @@ def main(argv=None):
         if found:
             cfg.data["wow_dir"] = found[0]; cfg.save()
     state = cs.State(cfg.engine(), cfg.data["mobile_token"])
-    app = App(cfg, state, port)
+    server, new_port, tried = bind_server(port, cs.make_handler(state))
+    if new_port != port and not args.port:
+        cfg.data["port"] = new_port; cfg.save()          # keep the working port so phone links stay the same
+    app = App(cfg, state, new_port)
     state.app = app
-    server = ThreadingHTTPServer(("0.0.0.0", port), cs.make_handler(state))
+    if new_port != port:
+        app.log(T("Port {0} is blocked by Windows, so port {1} is used instead. Scan the QR code on 'Mobile' again.", port, new_port))
+    port = new_port
     app.shutdown_cb = lambda: (app.stop.set(), server.shutdown())
     threading.Thread(target=app.auto_loop, daemon=True).start()
     threading.Thread(target=app.update_loop, daemon=True).start()

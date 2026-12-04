@@ -1,6 +1,8 @@
 """Korean translations for the PC program (English source text -> Korean). Generated; edit freely."""
 
 KO = {
+    "Couldn't open a local port ({0}).": '로컬 포트를 열지 못했어요 ({0}).',
+    "Port {0} is blocked by Windows, so port {1} is used instead. Scan the QR code on 'Mobile' again.": "Windows가 {0}번 포트를 막아서 {1}번 포트를 쓰고 있어요. '모바일 연동'의 QR 코드를 다시 찍어 주세요.",
     "Updated the start-with-Windows entry to this program's location.": '자동 실행 등록을 지금 프로그램 위치로 고쳤어요.',
     'Warband Calendar': '전투부대 달력',
     '    Until then it only opens on the local network (same Wi-Fi).': '    그 전까지는 로컬 네트워크(같은 Wi-Fi)에서만 열려요.',
