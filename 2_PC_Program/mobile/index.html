@@ -16,7 +16,7 @@
   --bg: #0b0c12; --card: #151724; --card2: #1d2032; --line: #282c42; --text: #eceef7; --muted: #9298b4; --dim: #6b7090;
   /* colors match the add-on */
   --mythic: #ff8000; --heroic: #a336ed; --normal: #0070de; --unknown: #595a6b;
-  --accept: #6fdc8c; --tentative: #f5a855; --decline: #f07272; --pending: #c9cdd8; --gold: #ffd100; --blue: #6c8cff;
+  --accept: #4ee88a; --tentative: #ffab40; --decline: #ff5f5f; --pending: #cfd3dc; --gold: #ffd100; --blue: #6c8cff;
   --row: #1a1a26; --time: #d0d0d8; --soft: #b0b0b8; --pname: #8f93a3;
   --safe-top: env(safe-area-inset-top, 0px); --safe-bottom: env(safe-area-inset-bottom, 0px);
 }
@@ -160,6 +160,15 @@ h2 small { color: var(--muted); font-weight: 400; font-size: 12px; }
 .classes { display: flex; flex-wrap: wrap; gap: 5px; margin: 6px 0; }
 .classes span { font-size: 12px; padding: 2px 8px; border-radius: 999px; background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.08); }
 .classes span.miss { opacity: .9; border-style: dashed; }
+/* every class as an icon, like the in-game window: accepted = class color + count, missing = gray */
+.cls-icons { display: grid; grid-template-columns: repeat(13, 1fr); gap: 4px; margin: 8px 0 4px; }
+.ci { position: relative; aspect-ratio: 1; border-radius: 6px; display: flex; align-items: center; justify-content: center;
+  font-size: 11px; font-weight: 900; color: #111; background: var(--c); box-shadow: inset 0 -2px 0 rgba(0,0,0,.25); cursor: pointer; user-select: none; }
+.ci.miss { background: #2b2e38; color: #6a6e7a; box-shadow: none; }
+.ci b { position: absolute; right: -3px; bottom: -5px; font-size: 11px; color: #fff; text-shadow: 0 0 3px #000, 0 0 2px #000, 0 0 1px #000; }
+.ci.on { outline: 2px solid #fff; outline-offset: 1px; }
+.cls-head { display: flex; justify-content: space-between; font-size: 12.5px; margin-top: 6px; }
+.cls-names { font-size: 12.5px; min-height: 1.2em; margin-top: 4px; }
 .actions { display: flex; gap: 8px; margin: 12px 0 4px; }
 .actions button { flex: 1; font-size: 13.5px; padding: 9px 8px; }
 .legend { font-size: 12px; color: var(--dim); margin-top: 14px; line-height: 1.6; }
@@ -200,7 +209,7 @@ h2 small { color: var(--muted); font-weight: 400; font-size: 12px; }
 // opened through Google Apps Script: the Drive data arrives as window.WC_DATA, refresh goes through google.script.run
 const GAS = typeof window.WC_DATA !== "undefined";
 /* ---------- language: follows the PC program (data.lang), otherwise the phone ---------- */
-const KO = { "Calendar": "달력", "Upcoming": "다가오는 일정", "Characters": "캐릭터", "Refresh": "새로고침", "Today": "오늘", "Tomorrow": "내일", "Previous month": "이전 달", "Next month": "다음 달", "Loading…": "불러오는 중…", "Invited": "초대됨", "Accepted": "수락", "Declined": "거절", "Confirmed": "확정", "Out": "불참", "Standby": "대기", "Signed up": "신청", "Not signed up": "미신청", "Tentative": "미정", "Mythic": "신화", "Heroic": "영웅", "Normal": "일반", "No reply": "응답 없음", "Tank": "탱", "Healer": "힐", "DPS": "딜", "Warrior": "전사", "Paladin": "성기사", "Hunter": "사냥꾼", "Rogue": "도적", "Priest": "사제", "Death Knight": "죽음의 기사", "Shaman": "주술사", "Mage": "마법사", "Warlock": "흑마법사", "Monk": "수도사", "Druid": "드루이드", "Demon Hunter": "악마 사냥꾼", "Evoker": "기원사", "Raid": "공격대", "Dungeon": "던전", "Meeting": "모임", "Other": "기타", "Sun Mon Tue Wed Thu Fri Sat": "일 월 화 수 목 금 토", "Locked": "잠김", "Overlap": "겹침", "Note": "메모", "Check difficulty": "난이도 확인", "In progress": "진행 중", "Past": "지남", "in {0} min": "{0}분 후", "in {0}h": "{0}시간 후", "in {0}d": "{0}일 후", "Never updated": "갱신 기록 없음", "Updated just now": "방금 갱신", "Updated {0}h ago": "{0}시간 전 갱신", "Updated {0}d ago": "{0}일 전 갱신", "Copied. Paste it into Discord or chat.": "복사했어요. 디스코드나 채팅에 붙여 넣으세요", "Long-press the text below to copy it": "아래 글을 길게 눌러 복사하세요", "All characters": "모든 캐릭터", "All": "전체", "Needs reply": "응답 필요", "Attending": "참가", "All difficulties": "모든 난이도", "Couldn't read the data from Drive.": "드라이브에서 데이터를 읽지 못했어요.", "No access. Scan the QR code again from 'Mobile' in the PC program.": "접속 권한이 없어요. PC 프로그램의 '모바일 연동'에서 QR 코드를 다시 찍어 열어 주세요.", "Server error {0}": "서버 오류 {0}", "Couldn't reach the PC program. Showing the last data received.": "PC 프로그램에 연결하지 못했어요. 마지막으로 받은 내용을 보여 드려요.", "Raid accepted": "공대 수락", "{0} players": "{0}명", "No upcoming events": "다가오는 일정이 없어요", "Next event you attend": "다음 참가 일정", "Next event": "다음 일정", "Attending in 7 days": "7일 안 참가", "My characters": "내 캐릭터", "Not accepted": "미수락", "Tap a day to see its events": "날짜를 눌러 일정을 확인하세요", "No events on this day": "이 날은 일정이 없어요", "Swipe the calendar left or right to change the month": "달력을 좌우로 밀면 달이 바뀌어요", "Cells: left stripe = difficulty": "칸의 시간 색: 왼쪽 띠 = 난이도", "time color = my response": "글자 = 내 응답", "a day that needs a reply": "응답이 필요한 날", "Nothing waiting for a reply 👍": "응답할 일정이 없어요 👍", "No events match": "조건에 맞는 일정이 없어요", "{0} events": "{0}개", "{0} · tap one to see only its events": "{0}명 · 누르면 그 캐릭터 일정만 봐요", "Next:": "다음:", "A character's events only update when you log in on that character.": "캐릭터의 일정은 그 캐릭터로 게임에 접속했을 때만 갱신돼요.", "Characters not updated for 3+ days": "3일 넘게 갱신되지 않은 캐릭터", "are shown in orange.": "는 주황색으로 표시돼요.", "unknown": "알 수 없음", "Drive saved {0}": "드라이브 {0} 저장", "Game data as of {0}": "게임 데이터 {0} 기준", "Offline (last saved copy)": "오프라인 (마지막 저장본)", "Unknown role": "역할 모름", "{0} accepted": "{0}명 수락", "of {0}": "{0}명 중", "avg": "평균", "Nobody here": "해당하는 사람이 없어요", "Accepted classes": "수락한 직업", "Missing classes: {0}": "빠진 직업 {0}개", "Every class is covered": "모든 직업이 1명 이상이에요", "Everyone has replied.": "응답 안 한 사람이 없어요", "[{0} {1}] Not answered yet: {2}\nPlease accept or decline in the game calendar!": "[{0} {1}] 아직 응답 안 하신 분: {2}\n게임 달력에서 수락/거절 부탁드려요!", "[{0} {1}] Accepted {2}: {3}": "[{0} {1}] 수락 {2}명: {3}", "Target {0} · accepted {1}": "목표 {0}명 · 수락 {1}명", "{0} short": "부족 {0}명", "{0} over": "초과 {0}명", "Full": "인원 충족", "Close": "닫기", "When": "일시", "Location": "장소", "Created by": "만든 캐릭터", "Description": "초청 메모", "My private note": "내 개인 메모", "Raid roster": "공대", "{0} invited": "{0}명 초대", "logs {0}/{1}": "로그 {0}/{1}명", "Log basis:": "로그 기준:", "(manual)": "(수동 지정)", "(fix it with 'Set basis' in the in-game detail window)": "(게임 안 세부 창의 '기준 지정'으로 바로잡을 수 있어요)", "No score for this raid; another raid's score is shown instead.": "이 레이드 점수가 없어 다른 레이드 점수로 대신 보여 주는 사람이에요.", "Copy who hasn't replied": "응답 안 한 사람 복사", "Copy accepted list": "수락 명단 복사", "Invitee data saved {0}.": "참가자 정보는 {0}에 저장된 내용이에요.", "No invitee data for this event yet.<br>Open it once in game to save it.": "이 일정의 참가자 정보가 아직 저장되지 않았어요.<br>게임에서 이 일정을 한 번 열어 보면 저장돼요.", "Refreshing…": "새로고침 중…", "Refreshed": "새로고침했어요" };
+const KO = { "Calendar": "달력", "Upcoming": "다가오는 일정", "Characters": "캐릭터", "Refresh": "새로고침", "Today": "오늘", "Tomorrow": "내일", "Previous month": "이전 달", "Next month": "다음 달", "Loading…": "불러오는 중…", "Invited": "초대됨", "Accepted": "수락", "Declined": "거절", "Confirmed": "확정", "Out": "불참", "Standby": "대기", "Signed up": "신청", "Not signed up": "미신청", "Tentative": "미정", "Mythic": "신화", "Heroic": "영웅", "Normal": "일반", "No reply": "응답 없음", "Tank": "탱", "Healer": "힐", "DPS": "딜", "Warrior": "전사", "Paladin": "성기사", "Hunter": "사냥꾼", "Rogue": "도적", "Priest": "사제", "Death Knight": "죽음의 기사", "Shaman": "주술사", "Mage": "마법사", "Warlock": "흑마법사", "Monk": "수도사", "Druid": "드루이드", "Demon Hunter": "악마 사냥꾼", "Evoker": "기원사", "Raid": "공격대", "Dungeon": "던전", "Meeting": "모임", "Other": "기타", "Sun Mon Tue Wed Thu Fri Sat": "일 월 화 수 목 금 토", "Locked": "잠김", "Overlap": "겹침", "Note": "메모", "Check difficulty": "난이도 확인", "In progress": "진행 중", "Past": "지남", "in {0} min": "{0}분 후", "in {0}h": "{0}시간 후", "in {0}d": "{0}일 후", "Never updated": "갱신 기록 없음", "Updated just now": "방금 갱신", "Updated {0}h ago": "{0}시간 전 갱신", "Updated {0}d ago": "{0}일 전 갱신", "Copied. Paste it into Discord or chat.": "복사했어요. 디스코드나 채팅에 붙여 넣으세요", "Long-press the text below to copy it": "아래 글을 길게 눌러 복사하세요", "All characters": "모든 캐릭터", "All": "전체", "Needs reply": "응답 필요", "Attending": "참가", "All difficulties": "모든 난이도", "Couldn't read the data from Drive.": "드라이브에서 데이터를 읽지 못했어요.", "No access. Scan the QR code again from 'Mobile' in the PC program.": "접속 권한이 없어요. PC 프로그램의 '모바일 연동'에서 QR 코드를 다시 찍어 열어 주세요.", "Server error {0}": "서버 오류 {0}", "Couldn't reach the PC program. Showing the last data received.": "PC 프로그램에 연결하지 못했어요. 마지막으로 받은 내용을 보여 드려요.", "Raid accepted": "공대 수락", "{0} players": "{0}명", "No upcoming events": "다가오는 일정이 없어요", "Next event you attend": "다음 참가 일정", "Next event": "다음 일정", "Attending in 7 days": "7일 안 참가", "My characters": "내 캐릭터", "Not accepted": "미수락", "Tap a day to see its events": "날짜를 눌러 일정을 확인하세요", "No events on this day": "이 날은 일정이 없어요", "Swipe the calendar left or right to change the month": "달력을 좌우로 밀면 달이 바뀌어요", "Cells: left stripe = difficulty": "칸의 시간 색: 왼쪽 띠 = 난이도", "time color = my response": "글자 = 내 응답", "a day that needs a reply": "응답이 필요한 날", "Nothing waiting for a reply 👍": "응답할 일정이 없어요 👍", "No events match": "조건에 맞는 일정이 없어요", "{0} events": "{0}개", "{0} · tap one to see only its events": "{0}명 · 누르면 그 캐릭터 일정만 봐요", "Next:": "다음:", "A character's events only update when you log in on that character.": "캐릭터의 일정은 그 캐릭터로 게임에 접속했을 때만 갱신돼요.", "Characters not updated for 3+ days": "3일 넘게 갱신되지 않은 캐릭터", "are shown in orange.": "는 주황색으로 표시돼요.", "unknown": "알 수 없음", "Drive saved {0}": "드라이브 {0} 저장", "Game data as of {0}": "게임 데이터 {0} 기준", "Offline (last saved copy)": "오프라인 (마지막 저장본)", "Unknown role": "역할 모름", "{0} accepted": "{0}명 수락", "of {0}": "{0}명 중", "avg": "평균", "Nobody here": "해당하는 사람이 없어요", "Accepted classes": "수락한 직업", "Missing classes: {0}": "없는 직업 {0}", "Every class is covered": "모든 직업 있어요", "Classes (tap for names)": "직업 (누르면 이름)", "Nobody accepted yet": "아직 수락한 사람이 없어요", "Everyone has replied.": "응답 안 한 사람이 없어요", "[{0} {1}] Not answered yet: {2}\nPlease accept or decline in the game calendar!": "[{0} {1}] 아직 응답 안 하신 분: {2}\n게임 달력에서 수락/거절 부탁드려요!", "[{0} {1}] Accepted {2}: {3}": "[{0} {1}] 수락 {2}명: {3}", "Target {0} · accepted {1}": "목표 {0}명 · 수락 {1}명", "{0} short": "부족 {0}명", "{0} over": "초과 {0}명", "Full": "인원 충족", "Close": "닫기", "When": "일시", "Location": "장소", "Created by": "만든 캐릭터", "Description": "초청 메모", "My private note": "내 개인 메모", "Raid roster": "공대", "{0} invited": "{0}명 초대", "logs {0}/{1}": "로그 {0}/{1}명", "Log basis:": "로그 기준:", "(manual)": "(수동 지정)", "(fix it with 'Set basis' in the in-game detail window)": "(게임 안 세부 창의 '기준 지정'으로 바로잡을 수 있어요)", "No score for this raid; another raid's score is shown instead.": "이 레이드 점수가 없어 다른 레이드 점수로 대신 보여 주는 사람이에요.", "Copy who hasn't replied": "응답 안 한 사람 복사", "Copy accepted list": "수락 명단 복사", "Invitee data saved {0}.": "참가자 정보는 {0}에 저장된 내용이에요.", "No invitee data for this event yet.<br>Open it once in game to save it.": "이 일정의 참가자 정보가 아직 저장되지 않았어요.<br>게임에서 이 일정을 한 번 열어 보면 저장돼요.", "Refreshing…": "새로고침 중…", "Refreshed": "새로고침했어요" };
 let LANG = (GAS && window.WC_DATA && window.WC_DATA.lang) || (() => { try { return JSON.parse(localStorage.getItem("wc_cache") || "{}").lang; } catch (e) { return null; } })()
   || ((navigator.language || "").toLowerCase().startsWith("ko") ? "ko" : "en");
 function T(s, ...a) { let t = LANG === "ko" ? (KO[s] || s) : s; a.forEach((v, i) => { t = t.split("{" + i + "}").join(v); }); return t; }
@@ -214,7 +223,7 @@ const STATUS_EN = ["Invited", "Accepted", "Declined", "Confirmed", "Out", "Stand
 let STATUS, DIFF, KINDN, ROLE, CLASS_NAME, ETYPE, WD;
 const PRIORITY = { 1: 1, 3: 1, 6: 1, 8: 2, 5: 3, 0: 4, 7: 4, 2: 5, 4: 5 };
 // same colors as the add-on
-const KINDC = { accept: "#6fdc8c", tentative: "#f5a855", decline: "#f07272", pending: "#c9cdd8" };
+const KINDC = { accept: "#4ee88a", tentative: "#ffab40", decline: "#ff5f5f", pending: "#cfd3dc" };
 const TAGC = { Locked: "#ffd100", Overlap: "#ff9f1a", Note: "#66ccff", "Check difficulty": "#ff9f1a" };
 // any accepted → accepted, else tentative, else no reply while a character still has to answer; declined only if all declined
 const RANK = { decline: 0, pending: 1, tentative: 2, accept: 3 };
@@ -550,14 +559,31 @@ function rosterHtml(ev) {
   return `<div class="seg">${segBtn("all", T("All"), list.length)}${segBtn("accept", KINDN.accept, s.accept, KINDC.accept)}${segBtn("tentative", KINDN.tentative, s.tentative, KINDC.tentative)}${segBtn("pending", KINDN.pending, s.pending)}${segBtn("decline", KINDN.decline, s.decline, KINDC.decline)}</div>
     <div class="bar2">${bar}</div>${gh || `<div class="empty-msg">${T("Nobody here")}</div>`}`;
 }
-function classHtml(ev) {
+// short class marks for the icons (the in-game window uses the real class icons)
+const CLASS_ABBR_EN = { WARRIOR: "War", PALADIN: "Pal", HUNTER: "Hun", ROGUE: "Rog", PRIEST: "Pri", DEATHKNIGHT: "DK", SHAMAN: "Sha",
+  MAGE: "Mag", WARLOCK: "Wlk", MONK: "Mnk", DRUID: "Dru", DEMONHUNTER: "DH", EVOKER: "Evo" };
+const CLASS_ABBR_KO = { WARRIOR: "전", PALADIN: "성", HUNTER: "냥", ROGUE: "도", PRIEST: "사", DEATHKNIGHT: "죽", SHAMAN: "술",
+  MAGE: "법", WARLOCK: "흑", MONK: "수", DRUID: "드", DEMONHUNTER: "악", EVOKER: "기" };
+function classAccepted(ev) {
   const cc = {};
-  for (const p of ev.roster || []) if (kindOf(p.s) === "accept" && p.c) cc[p.c] = (cc[p.c] || 0) + 1;
-  const have = Object.entries(cc).sort((a, b) => b[1] - a[1]).map(([c, n]) => `<span style="color:${CLASS_COLOR[c]}">${CLASS_NAME[c] || c} ${n}</span>`).join("");
-  const miss = ev.diff ? ALL_CLASSES.filter((c) => !cc[c]) : [];
-  return `${have ? `<div class="info muted">${T("Accepted classes")}</div><div class="classes">${have}</div>` : ""}
-    ${miss.length ? `<div class="info" style="color:var(--decline)">${T("Missing classes: {0}", miss.length)}</div><div class="classes">${miss.map((c) => `<span class="miss" style="color:${CLASS_COLOR[c]}">${CLASS_NAME[c]}</span>`).join("")}</div>`
-      : (ev.diff && ev.roster ? `<div class="info" style="color:var(--accept)">${T("Every class is covered")}</div>` : "")}`;
+  for (const p of ev.roster || []) if (kindOf(p.s) === "accept" && p.c) (cc[p.c] = cc[p.c] || []).push(shortName(p.n)[0]);
+  return cc;
+}
+function classHtml(ev) {
+  if (!ev.roster) return "";
+  const cc = classAccepted(ev);
+  const abbr = LANG === "ko" ? CLASS_ABBR_KO : CLASS_ABBR_EN;
+  const miss = ALL_CLASSES.filter((c) => !cc[c]).length;
+  const icons = ALL_CLASSES.map((c) => `<div class="ci${cc[c] ? "" : " miss"}" data-cls="${c}" style="--c:${CLASS_COLOR[c]}" title="${esc(CLASS_NAME[c])}">${abbr[c]}${cc[c] ? `<b>${cc[c].length}</b>` : ""}</div>`).join("");
+  const right = ev.diff ? (miss ? `<span style="color:var(--decline)">${T("Missing classes: {0}", miss)}</span>` : `<span style="color:var(--accept)">${T("Every class is covered")}</span>`) : "";
+  return `<div class="cls-head"><span class="muted">${T("Classes (tap for names)")}</span>${right}</div>
+    <div class="cls-icons">${icons}</div><div class="cls-names muted" id="clsNames"></div>`;
+}
+function showClassNames(el) {
+  const c = el.dataset.cls, names = curEv ? classAccepted(curEv)[c] : null;
+  document.querySelectorAll(".ci.on").forEach((x) => x.classList.remove("on"));
+  el.classList.add("on");
+  $("#clsNames").innerHTML = `<span style="color:${CLASS_COLOR[c]}">${esc(CLASS_NAME[c])}</span> · ` + (names ? esc(names.join(", ")) : T("Nobody accepted yet"));
 }
 function namesFor(ev, kinds) {
   return (ev.roster || []).filter((p) => kinds.includes(kindOf(p.s))).map((p) => shortName(p.n)[0]);
@@ -604,8 +630,8 @@ function openDetail(key) {
       ${ev.diffWarn ? `<div class="warn">! ${esc(ev.diffWarn)} <span class="dim">${T("(fix it with 'Set basis' in the in-game detail window)")}</span></div>` : ""}
       ${(ev.roster || []).some((p) => p.scoreFrom) ? `<div class="warn"><b>*</b> ${T("No score for this raid; another raid's score is shown instead.")}</div>` : ""}
       <div class="actions"><button data-copy="pending">${T("Copy who hasn't replied")}</button><button data-copy="accept">${T("Copy accepted list")}</button></div>
-      <div id="rosterBox">${rosterHtml(ev)}</div>
       ${classHtml(ev)}
+      <div id="rosterBox">${rosterHtml(ev)}</div>
       ${ev.rosterSavedAt ? `<div class="legend">${T("Invitee data saved {0}.", new Date(ev.rosterSavedAt * 1000).toLocaleString(locale()))}</div>` : ""}`
       : `<div class="empty-msg">${T("No invitee data for this event yet.<br>Open it once in game to save it.")}</div>`}`;
   $("#sheet").classList.add("open");
@@ -654,6 +680,8 @@ $("#sheet").onclick = (e) => {
   if (e.target.id === "sheet") return closeDetail();
   const rf = e.target.closest("[data-rf]");
   if (rf && curEv) { st.rosterFilter = rf.dataset.rf; $("#rosterBox").innerHTML = rosterHtml(curEv); return; }
+  const ci = e.target.closest("[data-cls]");
+  if (ci) return showClassNames(ci);
   const cp = e.target.closest("[data-copy]");
   if (cp && curEv) copyMsg(curEv, cp.dataset.copy);
 };

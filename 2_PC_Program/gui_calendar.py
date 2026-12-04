@@ -9,6 +9,7 @@ import json
 import time
 import tkinter as tk
 from datetime import date, datetime
+import i18n
 from i18n import T, month_title
 
 BG, PANEL, CARD, BORDER = "#0b0d14", "#11141f", "#1a2036", "#2a3150"
@@ -19,7 +20,7 @@ GOLD = "#ffd100"
 # colors match the add-on (WarbandCalendar.lua)
 DIFF = {"mythic": (T("Mythic"), "#ff8000"), "heroic": (T("Heroic"), "#a336ed"), "normal": (T("Normal"), "#0070de")}
 UNKNOWN = "#595a6b"
-KINDC = {"accept": "#6fdc8c", "tentative": "#f5a855", "decline": "#f07272", "pending": "#c9cdd8"}
+KINDC = {"accept": "#4ee88a", "tentative": "#ffab40", "decline": "#ff5f5f", "pending": "#cfd3dc"}
 PENDING_NAME = "#8f93a3"     # names of my characters that haven't replied
 TIME_FG, SOFT = "#d0d0d8", "#b0b0b8"
 TAGC = {T("Locked"): "#ffd100", T("Overlap"): "#ff9f1a", T("Note"): "#66ccff", T("Check difficulty"): "#ff9f1a"}
@@ -35,6 +36,12 @@ CLASS_COLOR = {"WARRIOR": "#C79C6E", "PALADIN": "#F58CBA", "HUNTER": "#ABD473", 
 CLASS_KO = {"WARRIOR": T("Warrior"), "PALADIN": T("Paladin"), "HUNTER": T("Hunter"), "ROGUE": T("Rogue"), "PRIEST": T("Priest"),
             "DEATHKNIGHT": T("Death Knight"), "SHAMAN": T("Shaman"), "MAGE": T("Mage"), "WARLOCK": T("Warlock"), "MONK": T("Monk"),
             "DRUID": T("Druid"), "DEMONHUNTER": T("Demon Hunter"), "EVOKER": T("Evoker")}
+# short class marks for the icon row (the in-game window uses the real class icons)
+CLASS_ABBR = {"en": {"WARRIOR": "War", "PALADIN": "Pal", "HUNTER": "Hun", "ROGUE": "Rog", "PRIEST": "Pri", "DEATHKNIGHT": "DK",
+                     "SHAMAN": "Sha", "MAGE": "Mag", "WARLOCK": "Wlk", "MONK": "Mnk", "DRUID": "Dru", "DEMONHUNTER": "DH", "EVOKER": "Evo"},
+              "ko": {"WARRIOR": "전", "PALADIN": "성", "HUNTER": "냥", "ROGUE": "도", "PRIEST": "사", "DEATHKNIGHT": "죽",
+                     "SHAMAN": "술", "MAGE": "법", "WARLOCK": "흑", "MONK": "수", "DRUID": "드", "DEMONHUNTER": "악", "EVOKER": "기"}}
+MISS_BG, MISS_FG = "#2b2e38", "#6a6e7a"
 ETYPE = {0: T("Raid"), 1: T("Dungeon"), 2: "PvP", 3: T("Meeting"), 4: T("Other")}
 WD = T("Sun Mon Tue Wed Thu Fri Sat").split()
 
@@ -740,6 +747,8 @@ class CalendarPage:
         if ev.get("diffWarn"):
             self.L(box, "! " + ev["diffWarn"], 9, KINDC["tentative"], wraplength=360).pack(fill="x", pady=(2, 0))
 
+        self._class_icons(box, ev, roster)
+
         # roster by role
         order = sorted(roster, key=lambda p: (PRIORITY.get(p.get("s"), 9), -(p.get("score") or 0), str(p.get("n"))))
         if self.roster_filter != "all":
@@ -777,23 +786,7 @@ class CalendarPage:
                 s = p.get("score")
                 tk.Label(tbl, text=(f"{s:.1f}" + ("*" if p.get("scoreFrom") else "")) if s is not None else "-",
                          font=self.F(10, True), bg=CARD, fg=parse_color(s) if s is not None else DIM, width=6, anchor="e").grid(row=i, column=1, sticky="e")
-                tk.Label(tbl, text=status_name(p.get("s")), font=self.F(9), bg=CARD, fg=KINDC[kk], width=6, anchor="e").grid(row=i, column=2, sticky="e")
-        # classes
-        cc = {}
-        for p in roster:
-            if kind_of(p.get("s")) == "accept" and p.get("c"):
-                cc[p["c"]] = cc.get(p["c"], 0) + 1
-        miss = [c for c in CLASS_KO if c not in cc] if ev.get("diff") else []
-        if ev.get("diff"):
-            self._section(box, T("Missing classes") if miss else T("Classes"), T("{0} missing", len(miss)) if miss else T("every class covered"))
-            if miss:
-                gw = tk.Frame(box, bg=PANEL)
-                gw.pack(fill="x")
-                for j, c in enumerate(miss):
-                    tk.Label(gw, text=CLASS_KO[c], font=self.F(9, True), bg=CARD, fg=CLASS_COLOR[c], padx=8, pady=2
-                             ).grid(row=j // 4, column=j % 4, sticky="ew", padx=(0, 4), pady=2)
-                for col_ in range(4):
-                    gw.columnconfigure(col_, weight=1, uniform="cls")
+                tk.Label(tbl, text=status_name(p.get("s")), font=self.F(9), bg=CARD, fg=KINDC[kk], width=9, anchor="e").grid(row=i, column=2, sticky="e")
         if ev.get("rosterSavedAt"):
             self.L(box, T("Invitees saved {0}", time.strftime('%m/%d %H:%M', time.localtime(ev['rosterSavedAt']))), 8, DIM).pack(fill="x", pady=(12, 4))
         # copy buttons (pinned at the bottom)
@@ -804,6 +797,41 @@ class CalendarPage:
             tk.Button(inner, text=text, command=lambda k=kinds: self.copy(ev, k), font=self.F(10, True), bg="#26305a", fg=FG,
                       activebackground="#2f3966", activeforeground=FG, relief="flat", bd=0, pady=7, cursor="hand2"
                       ).grid(row=0, column=i, sticky="ew", padx=(0 if i == 0 else 6, 0))
+
+    def _class_icons(self, box, ev, roster):
+        """every class as an icon like the in-game window: accepted = class color + count, missing = gray.
+        Hover or click an icon for the names."""
+        names = {}
+        for p in roster:
+            if kind_of(p.get("s")) == "accept" and p.get("c"):
+                names.setdefault(p["c"], []).append((p.get("n") or "?").split("-")[0])
+        miss = [c for c in CLASS_KO if c not in names]
+        head = tk.Frame(box, bg=PANEL)
+        head.pack(fill="x", pady=(10, 2), padx=(0, 6))
+        self.L(head, T("Classes"), 9, MUTED).pack(side="left")
+        if ev.get("diff"):
+            tk.Label(head, text=T("{0} missing", len(miss)) if miss else T("every class covered"), font=self.F(9, True), bg=PANEL,
+                     fg=KINDC["decline"] if miss else KINDC["accept"]).pack(side="right")
+        row = tk.Frame(box, bg=PANEL)
+        row.pack(fill="x", padx=(0, 6))
+        info = self.L(box, T("Hover a class for names"), 9, DIM)
+        abbr = CLASS_ABBR.get(getattr(i18n, "LANG", "en"), CLASS_ABBR["en"])
+        for j, c in enumerate(CLASS_KO):
+            row.columnconfigure(j, weight=1, uniform="ci")
+            have = names.get(c)
+            cell = tk.Frame(row, bg=PANEL)
+            cell.grid(row=0, column=j, sticky="ew", padx=1)
+            ic = tk.Label(cell, text=abbr[c], font=self.F(8, True), bg=CLASS_COLOR[c] if have else MISS_BG,
+                          fg="#111111" if have else MISS_FG, pady=5, cursor="hand2")
+            ic.pack(fill="x")
+            tk.Label(cell, text=str(len(have)) if have else "", font=self.F(8, True), bg=PANEL, fg=FG).pack(fill="x")
+
+            def show(_e=None, c=c, have=have):
+                info.config(text=f"{CLASS_KO[c]} · " + (", ".join(have) if have else T("Nobody accepted yet")),
+                            fg=CLASS_COLOR[c] if have else MUTED)
+            ic.bind("<Enter>", show)
+            ic.bind("<Button-1>", show)
+        info.pack(fill="x", pady=(0, 2))
 
     def _set_filter(self, k):
         self.roster_filter = "all" if self.roster_filter == k else k

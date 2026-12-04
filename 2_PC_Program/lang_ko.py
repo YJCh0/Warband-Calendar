@@ -1,6 +1,9 @@
 """Korean translations for the PC program (English source text -> Korean). Generated; edit freely."""
 
 KO = {
+    "Classes": "직업",
+    "Nobody accepted yet": "아직 수락한 사람이 없어요",
+    "Hover a class for names": "직업에 마우스를 올리면 이름이 나와요",
     "Couldn't open a local port ({0}).": '로컬 포트를 열지 못했어요 ({0}).',
     "Port {0} is blocked by Windows, so port {1} is used instead. Scan the QR code on 'Mobile' again.": "Windows가 {0}번 포트를 막아서 {1}번 포트를 쓰고 있어요. '모바일 연동'의 QR 코드를 다시 찍어 주세요.",
     "Updated the start-with-Windows entry to this program's location.": '자동 실행 등록을 지금 프로그램 위치로 고쳤어요.',
@@ -383,7 +386,7 @@ KO = {
     'cloudflared is not installed. Install it and turn this on again.': 'cloudflared 가 설치돼 있지 않아요. 설치 후 다시 켜 주세요.',
     'create a temporary external address (needs cloudflared)': '외부에서 열리는 임시 주소 만들기 (cloudflared 필요)',
     "don't open the QR page automatically": 'QR 안내 화면을 자동으로 열지 않기',
-    'every class covered': '모두 1명 이상',
+    'every class covered': '모든 직업 있어요',
     'export once to a JSON file and exit': 'JSON 파일로 한 번 내보내고 종료',
     'ignore the cache and look up again': '캐시를 무시하고 다시 조회',
     'in {0} min': '{0}분 후',
@@ -428,7 +431,7 @@ KO = {
     '{0} events': '{0}개',
     '{0} invited': '{0}명 초대',
     '{0} min ago': '{0}분 전',
-    '{0} missing': '{0}개',
+    '{0} missing': '없는 직업 {0}',
     '{0} need a reply': '응답 필요 {0}건',
     '{0} over': '{0}명 초과',
     '{0} players': '{0}명',

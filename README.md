@@ -116,7 +116,7 @@ Two tabs at the top of the panel.
   - **[+] Log details** folds out the **average log score** and **average per role (tank/healer/dps)**. Folded by default; the choice is remembered (also in Settings → Calendar display).
 - **Top right**: the **log basis** (which raid/difficulty the scores use) and the **`Set basis`** button. See [Log scores](#log-scores) below.
 - **Right**: **every** invitee (scrolls when long) — name | avg log | status (accepted green / tentative orange / declined red)
-  - Role tags are colored: **[Tank] blue / [Healer] green / [DPS] red** (the per-role averages use the same colors). Roles need log data.
+  - Grouped like the phone page: **Tank (blue) / Healer (green) / DPS (red) / Unknown role**. Each group header shows how many accepted and the accepted players' average log. Roles need log data.
 - Your response buttons: **Accept / Tentative / Decline** (tentative only for personal events, guild events use "Sign up")
 - **Other characters' events** open too. They show what was saved on that character; response/management buttons are hidden, and it tells you **which character to log in on (one per line, class-colored name + status)**. The window grows to fit many characters.
 
@@ -343,7 +343,7 @@ Press **Sync now** to fetch right away.
 
 The **📅 Calendar** page shows the add-on's saved events without starting the game (same content as the mobile page).
 - Left: month grid. Each cell shows `21:00 Title` (stripe = difficulty, text color = my response); days that need a reply get an orange dot.
-- Right: clicking a day opens **its top event's details** ("‹ Back to list" shows the whole day and the **Upcoming** list). Click a title for details (my characters' responses, notes, raid size vs. target, average log, invitees grouped by tank/healer/dps, missing classes).
+- Right: clicking a day opens **its top event's details** ("‹ Back to list" shows the whole day and the **Upcoming** list). Click a title for details (my characters' responses, notes, raid size vs. target, average log, invitees grouped by tank/healer/dps, and the **class icons** — accepted classes in color with a count, missing ones gray; hover for names).
 - At the top: **pick a character**, **Needs reply only**, month navigation.
 - **Copy who hasn't replied / Copy accepted list** below the details produce text ready for Discord.
 - It refreshes within seconds after you log out or `/reload`.
@@ -412,7 +412,7 @@ On the program's **Mobile** page:
 - **Calendar**: event times per cell (stripe = difficulty, text color = my response), an orange dot on days that need a reply. **Swipe left/right** to change the month. Tap a day to list its events below.
 - **Event cards**: time, title, difficulty, raid accepted/target, locked · overlap · note · check-difficulty tags, time left, **each of my characters' responses** (accepted first).
 - **Characters tab**: per character the attending / needs-reply / total counts, next event and **last update time** (orange after 3 days). Tap one to see only its events.
-- **Event details**: difficulty and location, description, private note, shortfall vs. target, average log, response ratio bar, **invitees grouped by tank/healer/dps** (with role averages), filtering by response, **missing classes**, and **Copy who hasn't replied / Copy accepted list** (text ready for Discord or chat).
+- **Event details**: difficulty and location, description, private note, shortfall vs. target, average log, response ratio bar, **invitees grouped by tank/healer/dps** (with role averages), filtering by response, **class icons** (accepted in color with a count, missing in gray; tap one for names), and **Copy who hasn't replied / Copy accepted list** (text ready for Discord or chat).
 - Without a connection it shows the last data received.
 
 **Good to know**
@@ -424,7 +424,7 @@ On the program's **Mobile** page:
 
 ## Updates (GitHub releases)
 
-New versions are published as *releases* of the GitHub repository **[YJCh0/Warband-Calendar](https://github.com/YJCh0/Warband-Calendar/releases)**. The program checks for the latest release at start and every 6 hours and shows **"New version available · 2.0 → 2.1"** at the top of the window.
+New versions are published as *releases* of the GitHub repository **[YJCh0/Warband-Calendar](https://github.com/YJCh0/Warband-Calendar/releases)**. The program checks for the latest release at start and every 6 hours and shows **"New version available · 2.1 → 2.2"** at the top of the window.
 
 **For users**
 - Using the exe: **Update now** → it downloads the new exe, swaps itself and restarts. Settings, keys and Drive setup stay.
@@ -442,7 +442,7 @@ New versions are published as *releases* of the GitHub repository **[YJCh0/Warba
 
 **Publishing a new version (every time)**
 1. Upload the changed files (**Add file → Upload files**, same locations).
-2. **Releases → Draft a new release** → type a **higher** tag such as `v2.1` under *Choose a tag* → title and notes → **Publish release**.
+2. **Releases → Draft a new release** → type a **higher** tag such as `v2.2` under *Choose a tag* → title and notes → **Publish release**.
 3. The **Actions** tab runs "Release build" (about 5 minutes). Then `WarbandCalendar.exe` and `WarbandCalendar-Companion.zip` are attached to the release. Users are notified only after the exe is attached.
    - The version number comes from the tag and is written into the program and the add-on (`.toc`). No need to edit it in the code.
    - A red ✗ means it failed; click it and capture the error. **Re-run jobs** retries without deleting the release.

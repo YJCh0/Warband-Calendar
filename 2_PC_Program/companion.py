@@ -35,7 +35,7 @@ import i18n
 from i18n import T
 
 APP_NAME = "WarbandCalendar"
-VERSION = "2.1"                                    # same number as the GitHub release tag (v1.8); the release build fills it in from the tag
+VERSION = "2.2"                                    # same number as the GitHub release tag (v1.8); the release build fills it in from the tag
 HERE = os.path.dirname(os.path.abspath(__file__))
 BUNDLE = getattr(sys, "_MEIPASS", HERE)           # where bundled files are unpacked when built with PyInstaller
 FROZEN = bool(getattr(sys, "frozen", False))

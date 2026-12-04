@@ -175,7 +175,7 @@ local KO = { -- English -> Korean
     ["You left the event. It was removed from your calendar only; it stays for everyone else."] = "일정에서 빠졌어요. 내 달력에서만 사라지고, 다른 사람들의 일정은 그대로예요.",
     ["Leave this event?\n%s\n\nIt is removed from your calendar only. The event stays for everyone else."] = "이 일정에서 빠질까요?\n%s\n\n내 달력에서만 사라지고, 다른 사람들의 일정은 그대로 남아요.",
     ["Leave"] = "빠지기",
-    ["|cfff07272Leave event|r"] = "|cfff07272일정에서 빠지기|r",
+    ["|cffff5f5fLeave event|r"] = "|cffff5f5f일정에서 빠지기|r",
     ["Note deleted."] = "메모를 삭제했어요.",
     ["Note saved."] = "메모를 저장했어요.",
     ["Off"] = "끔",
@@ -208,11 +208,11 @@ local KO = { -- English -> Korean
     ["Reset to defaults"] = "기본값으로 초기화",
     ["Resuming: %d week(s) left to copy."] = "남은 %d주를 이어서 복사해요.",
     ["Right-click: refresh"] = "오른쪽 클릭: 새로고침",
-    ["Roster saves: |cff6fdc8cAccepted + Tentative|r"] = "명단 저장 인원: |cff6fdc8c수락 + 미정|r",
+    ["Roster saves: |cff4ee88aAccepted + Tentative|r"] = "명단 저장 인원: |cff4ee88a수락 + 미정|r",
     ["Roster saves: |cffffd100Accepted only|r"] = "명단 저장 인원: |cffffd100수락만|r",
     ["Sat"] = "토",
     ["Save"] = "저장",
-    ["Save event template too: |cff6fdc8cOn|r"] = "일정 틀도 저장: |cff6fdc8c켬|r",
+    ["Save event template too: |cff4ee88aOn|r"] = "일정 틀도 저장: |cff4ee88a켬|r",
     ["Save event template too: |cffff6060Off|r"] = "일정 틀도 저장: |cffff6060끔|r",
     ["Save roster as preset"] = "이 명단을 프리셋으로",
     ["Save this basis"] = "이 기준으로 저장",
@@ -225,7 +225,7 @@ local KO = { -- English -> Korean
     ["Settings reset to defaults."] = "설정을 기본값으로 되돌렸어요.",
     ["Shift+right-click: settings"] = "Shift+오른쪽 클릭: 설정",
     ["Signed up"] = "신청",
-    ["Split main/bench: |cff6fdc8cOn|r"] = "주전/후보 나누기: |cff6fdc8c켬|r",
+    ["Split main/bench: |cff4ee88aOn|r"] = "주전/후보 나누기: |cff4ee88a켬|r",
     ["Split main/bench: |cffff6060Off|r"] = "주전/후보 나누기: |cffff6060끔|r",
     ["Standby"] = "대기",
     ["Starting soon (in "] = "일정 시작 임박 (",
@@ -272,7 +272,7 @@ local KO = { -- English -> Korean
     ["Combat started, so group invites stopped. Press the button again afterwards."] = "전투가 시작돼서 초대를 멈췄어요. 전투가 끝나면 버튼을 다시 눌러 주세요.",
     ["Group invites sent: %d."] = "그룹 초대를 %d명에게 보냈어요.",
     ["Nobody has joined yet, so the party can't become a raid. Press the button again once someone joins."] = "아직 아무도 들어오지 않아서 공격대로 바꾸지 못했어요. 누군가 들어온 뒤 버튼을 다시 눌러 주세요.",
-    ["Game calendar: |cff6fdc8cWarband|r"] = "게임 달력 버튼: |cff6fdc8c이 애드온|r",
+    ["Game calendar: |cff4ee88aWarband|r"] = "게임 달력 버튼: |cff4ee88a이 애드온|r",
     ["Game calendar: |cffff6060Blizzard|r"] = "게임 달력 버튼: |cffff6060기본 달력|r",
     ["Warband Calendar settings"] = "전투부대 달력 설정",
     ["Wed"] = "수",
@@ -287,9 +287,9 @@ local KO = { -- English -> Korean
     ["some %s scores"] = "일부 %s 점수",
     ["weeks"] = "주",
     ["|cff66ccffNote|r"] = "|cff66ccff메모|r",
-    ["|cff6fdc8cEvery class is covered|r"] = "|cff6fdc8c모든 직업 있어요|r",
-    ["|cff6fdc8cFull|r"] = "|cff6fdc8c인원 충족|r",
-    ["|cff6fdc8cIn progress|r"] = "|cff6fdc8c진행 중|r",
+    ["|cff4ee88aEvery class is covered|r"] = "|cff4ee88a모든 직업 있어요|r",
+    ["|cff4ee88aFull|r"] = "|cff4ee88a인원 충족|r",
+    ["|cff4ee88aIn progress|r"] = "|cff4ee88a진행 중|r",
     ["|cff777777(No description)|r"] = "|cff777777(작성된 메모가 없어요)|r",
     ["|cff777777(No description, or not saved yet. Open the event once to save it.)|r"] = "|cff777777(작성된 메모가 없거나 아직 저장되지 않았어요. 일정을 한 번 열어 보면 저장돼요)|r",
     ["|cff777777Average by role: log data needed|r"] = "|cff777777역할별 평균: 로그 데이터 필요|r",
@@ -311,20 +311,24 @@ local KO = { -- English -> Korean
     ["|cff9a9aa8▼ Scroll for more|r"] = "|cff9a9aa8▼ 휠로 더 보기|r",
     ["|cffb0b0b8Joined|r %d"] = "|cffb0b0b8공대 수락|r %d명",
     ["|cffb0b0b8Joined|r |cff%s%d/%d|r"] = "|cffb0b0b8공대 수락|r |cff%s%d/%d|r",
-    ["|cfff07272Delete event|r"] = "|cfff07272일정 삭제|r",
-    ["|cfff07272Missing classes ("] = "|cfff07272필요 직업 (",
-    ["|cfff07272Missing classes %d|r"] = "|cfff07272없는 직업 %d|r",
+    ["|cffff5f5fDelete event|r"] = "|cffff5f5f일정 삭제|r",
+    ["|cffff5f5fMissing classes ("] = "|cffff5f5f필요 직업 (",
+    ["|cffff5f5fMissing classes %d|r"] = "|cffff5f5f없는 직업 %d|r",
     ["|cffffd100[-] Log details|r"] = "|cffffd100[-] 로그 자세히|r",
     ["|cffffd100[+] Log details|r"] = "|cffffd100[+] 로그 자세히|r",
     ["Nobody accepted yet"] = "아직 수락한 사람이 없어요",
+    ["Unknown role"] = "역할 모름",
+    ["%d accepted"] = "%d명 수락",
+    [" · of %d"] = " · %d명 중",
+    ["|cffc9cdd8avg|r"] = "|cffc9cdd8평균|r",
     ["|cffffd100Calendar display|r"] = "|cffffd100달력 표시|r",
-    ["WoW festivals on the calendar: |cff6fdc8cShow|r"] = "달력에 와우 축제: |cff6fdc8c표시|r",
+    ["WoW festivals on the calendar: |cff4ee88aShow|r"] = "달력에 와우 축제: |cff4ee88a표시|r",
     ["WoW festivals on the calendar: |cffff6060Hide|r"] = "달력에 와우 축제: |cffff6060숨김|r",
-    ["Log details in event window: |cff6fdc8cOpen|r"] = "세부 창 로그 자세히: |cff6fdc8c펼침|r",
+    ["Log details in event window: |cff4ee88aOpen|r"] = "세부 창 로그 자세히: |cff4ee88a펼침|r",
     ["Log details in event window: |cffffd100Folded|r"] = "세부 창 로그 자세히: |cffffd100접힘|r",
     ["Accepted %d"] = "수락 %d명",
-    ["|cfff07272Remove invite|r"] = "|cfff07272초대 취소|r",
-    ["|cfff07272Short "] = "|cfff07272부족 ",
+    ["|cffff5f5fRemove invite|r"] = "|cffff5f5f초대 취소|r",
+    ["|cffff5f5fShort "] = "|cffff5f5f부족 ",
     ["|cffff6060Delete|r"] = "|cffff6060삭제|r",
     ["|cffff6060Remove from roster|r"] = "|cffff6060명단에서 빼기|r",
     ["|cffff8000Mythic|r  |cffa335eeHeroic|r  |cff0070ddNormal|r  (background)\n"] = "|cffff8000신화|r  |cffa335ee영웅|r  |cff0070dd일반|r  (배경)\n",
@@ -472,8 +476,8 @@ local ALLOWED = { PLAYER = true, GUILD_EVENT = true, COMMUNITY_EVENT = true }
 local STATUS = { [0] = T("Invited"), T("Accepted"), T("Declined"), T("Confirmed"), T("Out"), T("Standby"), T("Signed up"), T("Not signed up"), T("Tentative") }
 
 -- accepted = green, declined = red, tentative = orange, no reply = gray
--- Desaturated response colors that are easier on the eyes (same values as the PC program and mobile page)
-local KIND_HEX = { accept = "6fdc8c", decline = "f07272", tentative = "f5a855", pending = "c9cdd8" }
+-- bright, saturated response colors (same values as the PC program and mobile page)
+local KIND_HEX = { accept = "4ee88a", decline = "ff5f5f", tentative = "ffab40", pending = "cfd3dc" }
 -- accepted if any of my characters accepted, else tentative, else no reply if a character still has to answer; declined only if all declined
 local KIND_RANK = { decline = 0, pending = 1, tentative = 2, accept = 3 }
 local function Kind(s)
@@ -1165,7 +1169,7 @@ panelTitle:SetWidth(PANEL_W - 132); panelTitle:SetWordWrap(false)
         local when = ""
         if mode == "up" and ev.ts then
             local mins = math.floor((ev.ts - time()) / 60 + 0.5)
-            if mins <= 0 then when = T("|cff6fdc8cIn progress|r")
+            if mins <= 0 then when = T("|cff4ee88aIn progress|r")
             elseif mins < 60 then when = "|cffff9f1a" .. mins .. T(" min|r")
             elseif mins < 1440 then when = math.floor(mins / 60) .. T("h")
             else when = math.floor(mins / 1440) .. T("d") end
@@ -1182,7 +1186,7 @@ panelTitle:SetWidth(PANEL_W - 132); panelTitle:SetWordWrap(false)
         if idx then parts[#parts + 1] = "|cff" .. DiffHex(idx) .. DIFFICULTY[idx].name .. "|r" end
         local tgt, acc = TargetSize(ev), AcceptedCount(ev.key)
         if tgt and acc then
-            parts[#parts + 1] = string.format(T("|cffb0b0b8Joined|r |cff%s%d/%d|r"), acc >= tgt and "6fdc8c" or "f5a855", acc, tgt)
+            parts[#parts + 1] = string.format(T("|cffb0b0b8Joined|r |cff%s%d/%d|r"), acc >= tgt and "4ee88a" or "ffab40", acc, tgt)
         elseif acc then
             parts[#parts + 1] = string.format(T("|cffb0b0b8Joined|r %d"), acc)
         end
@@ -1362,7 +1366,7 @@ function Refresh()
                 local s, ev = c.slots[j], list[j]
                 if ev then
                     local col = DiffColor(ev) or NEUTRAL
-                    s.bg:SetColorTexture(col[1] * 0.55, col[2] * 0.55, col[3] * 0.55, 0.55) -- darker so the text stands out
+                    s.bg:SetColorTexture(col[1] * 0.62, col[2] * 0.62, col[3] * 0.62, 0.85) -- a bit darker so the text stands out
                     s.bg:Show()
                     s.time:SetText(Paint(string.format("%02d:%02d %s", ev.hour, ev.minute, DispTitle(ev)), MyKind(ev)))
                     s.time:SetWidth(ev.locked and (CELL_W - 44) or (CELL_W - 10))
@@ -1637,7 +1641,7 @@ for i, class in ipairs(ALL_CLASSES) do
         if #names == 0 then
             GameTooltip:AddLine(T("Nobody accepted yet"), 0.6, 0.6, 0.6)
         else
-            GameTooltip:AddLine(string.format(T("Accepted %d"), #names), 0.43, 0.86, 0.55)
+            GameTooltip:AddLine(string.format(T("Accepted %d"), #names), 0.31, 0.91, 0.54)
             for _, n in ipairs(names) do GameTooltip:AddLine(n, 1, 1, 1) end
         end
         GameTooltip:Show()
@@ -1786,7 +1790,7 @@ local function RowMenu(row)
         else
             items[#items + 1] = { text = T("Make moderator"), fn = function() Cal("EventSetModerator", inv.idx); RenderSoon() end }
         end
-        items[#items + 1] = { text = T("|cfff07272Remove invite|r"), fn = function() Cal("EventRemoveInvite", inv.idx); RenderSoon() end }
+        items[#items + 1] = { text = T("|cffff5f5fRemove invite|r"), fn = function() Cal("EventRemoveInvite", inv.idx); RenderSoon() end }
     end
     ShowMenu(row, items)
 end
@@ -1800,6 +1804,7 @@ local function GetRow(i)
     r.bg = r:CreateTexture(nil, "BACKGROUND"); r.bg:SetAllPoints()
     if i % 2 == 0 then r.bg:SetColorTexture(1, 1, 1, 0.06) else r.bg:SetColorTexture(1, 1, 1, 0.0) end
     r:SetHighlightTexture(WHITE); r:GetHighlightTexture():SetVertexColor(1, 1, 1, 0.15)
+    r.hbg = r:CreateTexture(nil, "BACKGROUND", nil, 1); r.hbg:SetAllPoints(); r.hbg:Hide() -- role header band
     r.name = FS(r, 14, "LEFT");    r.name:SetPoint("LEFT", 6, 0);    r.name:SetWidth(190); r.name:SetWordWrap(false)
     r.score = FS(r, 14, "CENTER"); r.score:SetPoint("LEFT", 198, 0); r.score:SetWidth(70)
     r.status = FS(r, 14, "RIGHT"); r.status:SetPoint("LEFT", 262, 0); r.status:SetWidth(80)
@@ -1905,9 +1910,9 @@ local function FillDetail(data)
     if target then
         local short = target - cnt.accept
         local tail
-        if short > 0 then tail = T("|cfff07272Short ") .. short .. T("|r")
+        if short > 0 then tail = T("|cffff5f5fShort ") .. short .. T("|r")
         elseif short < 0 then tail = T("|cffff9f1aOver ") .. (-short) .. T("|r")
-        else tail = T("|cff6fdc8cFull|r") end
+        else tail = T("|cff4ee88aFull|r") end
         d.sumTarget:SetText(string.format(T("Target %d (%s)  Accepted %d  %s"), target, diff.name, cnt.accept, tail))
     else
         d.sumTarget:SetText("")
@@ -1980,28 +1985,59 @@ local function FillDetail(data)
     end
     -- raids want at least one of every class → count the missing ones
     if diff then
-        d.sumMissing:SetText(missingN > 0 and string.format(T("|cfff07272Missing classes %d|r"), missingN) or T("|cff6fdc8cEvery class is covered|r"))
+        d.sumMissing:SetText(missingN > 0 and string.format(T("|cffff5f5fMissing classes %d|r"), missingN) or T("|cff4ee88aEvery class is covered|r"))
     else
         d.sumMissing:SetText("")
     end
     d.ApplyFold()
 
-    -- invitee rows (everyone; scrolls when it overflows)
-    d.content:SetHeight(math.max(#list * ROW_H, 1))
-    for i = 1, math.max(#list, #d.rows) do
-        local p = list[i]
-        if p then
-            local row = GetRow(i)
+    -- invitee rows grouped by role like the phone page: Tank / Healer / DPS / Unknown role
+    -- (role comes from log data; each group header shows accepted count and the accepted players' average)
+    local show = {}
+    for _, code in ipairs({ "T", "H", "D", "?" }) do
+        local ps = {}
+        for _, p in ipairs(list) do
             local sc = S and S[p.full]
-            local e = p.score
-            local k = Kind(p.status)
-            local tag = sc and ROLE_NAMES[sc.r]
-            row.inv = p
-            row.name:SetText((tag and ("|cff" .. ROLE_HEX[sc.r] .. "[" .. tag .. "]|r ") or "") .. ColoredName(ShortName(p.name), p.class)
-                .. ((p.mod == "MODERATOR" or p.mod == "CREATOR") and " |cffffd100★|r" or ""))
-            -- players shown with another raid's score are marked with *
-            row.score:SetText(ParseText(e and e.b) .. ((e and p.other) and "|cffff9f1a*|r" or ""))
-            row.status:SetText(Paint(STATUS[p.status] or "?", k))
+            local rc = (sc and ROLE_NAMES[sc.r]) and sc.r or "?"
+            if rc == code then ps[#ps + 1] = p end
+        end
+        if #ps > 0 then
+            local acc, sum, n = 0, 0, 0
+            for _, p in ipairs(ps) do
+                if Kind(p.status) == "accept" then
+                    acc = acc + 1
+                    if p.score and p.score.b then sum = sum + p.score.b; n = n + 1 end
+                end
+            end
+            show[#show + 1] = { hdr = code, acc = acc, all = #ps, avg = n > 0 and sum / n or nil }
+            for _, p in ipairs(ps) do show[#show + 1] = { p = p } end
+        end
+    end
+    d.content:SetHeight(math.max(#show * ROW_H, 1))
+    for i = 1, math.max(#show, #d.rows) do
+        local it = show[i]
+        if it then
+            local row = GetRow(i)
+            if it.hdr then
+                local hex = ROLE_HEX[it.hdr] or "9a9aa6"
+                row.inv = nil
+                row.hbg:SetColorTexture(tonumber(hex:sub(1, 2), 16) / 255, tonumber(hex:sub(3, 4), 16) / 255, tonumber(hex:sub(5, 6), 16) / 255, 0.16)
+                row.hbg:Show()
+                row.name:SetText("|cff" .. hex .. (ROLE_NAMES[it.hdr] or T("Unknown role")) .. "|r  |cffc9cdd8"
+                    .. string.format(T("%d accepted"), it.acc) .. (it.all > it.acc and string.format(T(" · of %d"), it.all) or "") .. "|r")
+                row.score:SetText(it.avg and ParseText(it.avg) or "")
+                row.status:SetText(it.avg and T("|cffc9cdd8avg|r") or "")
+            else
+                local p = it.p
+                local e = p.score
+                row.hbg:Hide()
+                row.inv = p
+                row.name:SetText("  " .. ColoredName(ShortName(p.name), p.class)
+                    .. ((p.mod == "MODERATOR" or p.mod == "CREATOR") and " |cffffd100★|r" or ""))
+                -- players shown with another raid's score are marked with *
+                row.score:SetText(ParseText(e and e.b) .. ((e and p.other) and "|cffff9f1a*|r" or ""))
+                row.status:SetText(Paint(STATUS[p.status] or "?", Kind(p.status)))
+            end
             row:Show()
         elseif d.rows[i] then
             d.rows[i].inv = nil; d.rows[i]:Hide()
@@ -2009,7 +2045,7 @@ local function FillDetail(data)
     end
 
     -- window height: grow to show everyone, scroll beyond the screen
-    local need = 100 + #list * ROW_H + 24
+    local need = 100 + #show * ROW_H + 24
     d:SetHeight(math.max(718, math.min(need, MaxDetailHeight())))
 
     -- response/manage buttons only for the logged-in character's live event
@@ -2023,7 +2059,7 @@ local function FillDetail(data)
         local okc, c = pcall(C_Calendar.ContextMenuEventCanRemove, 0, currentLive.day, currentLive.index)
         d.canRemove = okc and c and true or false
     end
-    d.delete:SetText(d.canRemove and T("|cfff07272Delete event|r") or T("|cfff07272Leave event|r"))
+    d.delete:SetText(d.canRemove and T("|cffff5f5fDelete event|r") or T("|cffff5f5fLeave event|r"))
     d.delete:SetShown(data.live and (canEdit or not d.canRemove) and true or false)
     if d.presetSave then
         d.presetSave:SetShown(#list > 0)
@@ -2173,7 +2209,7 @@ eb:SetScript("OnEnterPressed", function(self) DoInvite(); self:ClearFocus() end)
 
 d.invite = MakeBtn(T("Invite"), 132, 56, DoInvite, 52); d.mgr[#d.mgr + 1] = d.invite
 d.lock = MakeBtn(T("Lock"), 192, 80, function() d.ToggleLock() end, 52); d.mgr[#d.mgr + 1] = d.lock
-d.delete = MakeBtn(T("|cfff07272Delete event|r"), 276, 104, function()
+d.delete = MakeBtn(T("|cffff5f5fDelete event|r"), 276, 104, function()
     StaticPopup_Show(d.canRemove and "WARBANDCAL_DELETE" or "WARBANDCAL_LEAVE", (currentEv and currentEv.title) or "")
 end, 52); d.mgr[#d.mgr + 1] = d.delete
 
@@ -3903,7 +3939,7 @@ local S, ApplyAll, ApplyScale
 local function BuildSettings()
 local BG_DARKEN = 0.26 -- swatch colors are darkened this much for the window background (keeps text readable)
 local BG_PRESETS = {
-    { T("Navy"), 0.25, 0.28, 0.58 }, { T("Black"), 0.00, 0.00, 0.00 }, { T("Gray"), 0.55, 0.55, 0.58 }, { T("Brown"), 0.55, 0.34, 0.17 },
+    { T("Navy"), 0.20, 0.27, 0.78 }, { T("Black"), 0.00, 0.00, 0.00 }, { T("Gray"), 0.55, 0.55, 0.58 }, { T("Brown"), 0.55, 0.34, 0.17 },
     { T("Green"), 0.20, 0.60, 0.30 }, { T("Purple"), 0.50, 0.28, 0.72 }, { T("Red"), 0.70, 0.20, 0.22 }, { T("Teal"), 0.15, 0.55, 0.60 },
 }
 local DEFAULT_BG = { BG_PRESETS[1][2] * BG_DARKEN, BG_PRESETS[1][3] * BG_DARKEN, BG_PRESETS[1][4] * BG_DARKEN, 0.97 }
@@ -3966,8 +4002,9 @@ local function ApplyTheme()
     menu.bg:SetColorTexture(Cl(r + 0.02), Cl(g + 0.02), Cl(b + 0.03), 0.98)
     alert.bg:SetColorTexture(r, g, b, 0.97)
     for _, cell in ipairs(cells) do
-        cell.bg:SetColorTexture(Cl(r + 0.07), Cl(g + 0.07), Cl(b + 0.09), 1)
-        cell.edge:SetColorTexture(Cl(r + 0.28), Cl(g + 0.28), Cl(b + 0.33), 1)
+        -- cells keep the background's hue (brighter) instead of graying it out
+        cell.bg:SetColorTexture(Cl(r * 1.4 + 0.05), Cl(g * 1.4 + 0.05), Cl(b * 1.4 + 0.07), 1)
+        cell.edge:SetColorTexture(Cl(r * 2.2 + 0.18), Cl(g * 2.2 + 0.18), Cl(b * 2.2 + 0.24), 1)
     end
 end
 
@@ -4267,9 +4304,9 @@ local function PresetToggle(key, x, w, onText, offText)
     S.presetBtns[#S.presetBtns + 1] = b
     return b
 end
-PresetToggle("presetTpl", 24, 250, T("Save event template too: |cff6fdc8cOn|r"), T("Save event template too: |cffff6060Off|r"))
-PresetToggle("presetBench", 282, 250, T("Split main/bench: |cff6fdc8cOn|r"), T("Split main/bench: |cffff6060Off|r"))
-PresetToggle("presetTent", 540, 270, T("Roster saves: |cff6fdc8cAccepted + Tentative|r"), T("Roster saves: |cffffd100Accepted only|r"))
+PresetToggle("presetTpl", 24, 250, T("Save event template too: |cff4ee88aOn|r"), T("Save event template too: |cffff6060Off|r"))
+PresetToggle("presetBench", 282, 250, T("Split main/bench: |cff4ee88aOn|r"), T("Split main/bench: |cffff6060Off|r"))
+PresetToggle("presetTent", 540, 270, T("Roster saves: |cff4ee88aAccepted + Tentative|r"), T("Roster saves: |cffffd100Accepted only|r"))
 SLabel(T("|cff9a9aa8Event template = title, raid, difficulty, time, description. Picking a preset for a new event fills them in. ")
     .. T("With main/bench split you can invite 'main only' or 'everyone'.|r"), 24, -778, 11):SetWidth(790)
 SButton(T("Open preset manager"), 24, -798, 170, function() PR.OpenManager() end)
@@ -4329,9 +4366,9 @@ function S.Refresh()
     for _, b in ipairs(S.presetBtns or {}) do
         b:SetText(DB.settings[b.key] == false and b.offText or b.onText)
     end
-    S.holBtn:SetText(DB.settings.holidays and T("WoW festivals on the calendar: |cff6fdc8cShow|r") or T("WoW festivals on the calendar: |cffff6060Hide|r"))
-    S.foldBtn:SetText(DB.settings.sumOpen and T("Log details in event window: |cff6fdc8cOpen|r") or T("Log details in event window: |cffffd100Folded|r"))
-    S.replaceBtn:SetText(DB.settings.replaceCal == false and T("Game calendar: |cffff6060Blizzard|r") or T("Game calendar: |cff6fdc8cWarband|r"))
+    S.holBtn:SetText(DB.settings.holidays and T("WoW festivals on the calendar: |cff4ee88aShow|r") or T("WoW festivals on the calendar: |cffff6060Hide|r"))
+    S.foldBtn:SetText(DB.settings.sumOpen and T("Log details in event window: |cff4ee88aOpen|r") or T("Log details in event window: |cffffd100Folded|r"))
+    S.replaceBtn:SetText(DB.settings.replaceCal == false and T("Game calendar: |cffff6060Blizzard|r") or T("Game calendar: |cff4ee88aWarband|r"))
     local l = DB.settings.lang
     S.langBtn:SetText("Language / 언어: " .. ((l == "ko" and "한국어") or (l == "en" and "English")
         or ((GetLocale() == "koKR" and "자동 (한국어)") or "Auto (English)")))
