@@ -6,3 +6,8 @@ release/
 *.spec
 app.ico
 2_PC_Program/addon/
+
+# tests
+tests/out/
+node_modules/
+CLAUDE.local.md
