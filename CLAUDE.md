@@ -49,7 +49,7 @@ WarbandCalendarDB                       reads WTF/.../SavedVariables/WarbandCale
 - Toggle pitfall: `x and nil or false` is always `false`. Use if/else.
 - The game fonts lack many symbols (▸ ▾ emoji). Stick to ASCII like `[+]`.
 - Settings live in `WarbandCalendarDB.settings`. Ribbon switches: `holidays`, `showWeekly`, `showRaid` (off by default),
-  `raidWeek` (on unless `false`). Turning one on also turns on the game calendar's own filter CVars (`f.EnableGameFilters`).
+  `raidWeek` (on unless `false`). PC/phone only: `localTime` (times in this device's zone). Turning one on also turns on the game calendar's own filter CVars (`f.EnableGameFilters`).
 
 ## The current raid / season (update when a new season comes out)
 
@@ -57,6 +57,17 @@ Kept in two places that must match: `f.SEASON` in `WarbandCalendar.lua` and `SEA
 (name + US opening date; EU +1 day, KR/TW +2 days). Only the current season is listed on purpose.
 Now: The Venomous Abyss / 맹독 심연, US 2026-08-18 (KR 2026-08-20). Season 3 comes with patch 12.2 (date not announced
 as of December 2026).
+
+## Time zones
+
+Calendar times are **realm wall time**; `time()` / `datetime.now()` / `Date.now()` are the device's clock.
+- Add-on: `f.RealmOffset()` = realm clock − PC clock (s). A realm time `t = time({...})` happens at `t - f.RealmOffset()`;
+  "realm now" is `time() + f.RealmOffset()`. Countdowns and alerts must use that. `f.LocalTimeText()` for display.
+  The realm's UTC offset is saved as `DB.realmUtc` (`GetServerTimeLocal() - GetServerTime()`) and exported as `realmUtc`.
+- PC: `CalendarPage.timed_events()` copies events with `_realm`, `_abs` (real moment on this PC) and, with the
+  `localTime` display setting, date/hour/minute moved to this PC's zone. Use `ev_abs()` for comparisons, `ev_dt()` for display.
+- Phone: `prepTimes()` does the same (`_r`, `_abs`); `evAbs()` for comparisons, `evDate()`/`evTime()` for display.
+- Tests: `tests/addon/tztest.py` (WBC_REALM_SHIFT / WBC_REALM_UTC), `tests/pc/tz_test.py`, the phone smoke test.
 
 ## Shared colors
 
@@ -69,6 +80,7 @@ Response colors are the same everywhere: accept `#4ee88a`, decline `#ff5f5f`, te
 pip install lupa pillow
 python tests/run_all.py              # add-on in a mock WoW, koKR + enUS (or: python tests/run_all.py lanetest)
 node tests/mobile/smoke.js           # phone page with tests/mobile/fixture data (needs playwright + chromium)
+python tests/pc/tz_test.py           # PC calendar time-zone logic (no window)
 ```
 
 - `tests/addon/mock.lua` fakes the WoW API (frames, C_Calendar, group APIs...). Extend it when the add-on uses a new API.

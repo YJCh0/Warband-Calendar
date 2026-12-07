@@ -104,6 +104,7 @@ Copy `1_WoW_AddOn/WarbandCalendar` to `World of Warcraft/_retail_/Interface/AddO
   - Clicking a day also lists that day's entries at the top of the right panel (hover one for details).
   - These come from the game calendar. Turning a switch on also turns on the matching filter of the game's own calendar (some, like raid resets, are off there by default), otherwise the game sends nothing to show. A switch only changes something in months that have such entries.
 - **Raid week counter**: above the calendar, e.g. "The Venomous Abyss · Week 16 · day 107" — weeks since the current raid opened in your region (week 1 = the opening week). Current season only. On by default (Settings → Calendar display).
+- **Time zones**: event times are **realm (server) time**, like the game's own calendar. When your clock differs from the realm's (playing outside the realm's time zone), countdowns and alerts still use the real moment, and the detail window adds your time, e.g. `20:00 (realm) · your time 13:00`. In the PC program and on the phone, **Times in my time zone** (Settings → Calendar display / ⚙) shows every event in that device's time, on the right day; the detail then shows the realm time as well. In Korea nothing changes (realm and local time are both KST).
 - The PC program and the phone page show the same ribbons and week counter. They start from the add-on's settings; **PC: Settings → Calendar display**, **phone: ⚙ at the top** change them for that device only.
 - Each day cell shows **time + title**, and below it **your accepted character** (class color).
 - **Events with the same day, time and title** are kept **apart** by event ID. Same titles get numbers like `Mythic #1`, `Mythic #2`. (The same event seen by different characters is merged.) If **each event shows up twice per character**, type `/wcal merge` (events with the same title and time are merged).
@@ -434,7 +435,7 @@ On the program's **Mobile** page:
 
 ## Updates (GitHub releases)
 
-New versions are published as *releases* of the GitHub repository **[YJCh0/Warband-Calendar](https://github.com/YJCh0/Warband-Calendar/releases)**. The program checks for the latest release at start and every 6 hours and shows **"New version available · 2.2 → 2.3"** at the top of the window.
+New versions are published as *releases* of the GitHub repository **[YJCh0/Warband-Calendar](https://github.com/YJCh0/Warband-Calendar/releases)**. The program checks for the latest release at start and every 6 hours and shows **"New version available · 2.3 → 2.4"** at the top of the window.
 
 **For users**
 - Using the exe: **Update now** → it downloads the new exe, swaps itself and restarts. Settings, keys and Drive setup stay.
@@ -452,7 +453,7 @@ New versions are published as *releases* of the GitHub repository **[YJCh0/Warba
 
 **Publishing a new version (every time)**
 1. Upload the changed files (**Add file → Upload files**, same locations).
-2. **Releases → Draft a new release** → type a **higher** tag such as `v2.3` under *Choose a tag* → title and notes → **Publish release**.
+2. **Releases → Draft a new release** → type a **higher** tag such as `v2.4` under *Choose a tag* → title and notes → **Publish release**.
 3. The **Actions** tab runs "Release build" (about 5 minutes). Then `WarbandCalendar.exe` and `WarbandCalendar-Companion.zip` are attached to the release. Users are notified only after the exe is attached.
    - The version number comes from the tag and is written into the program and the add-on (`.toc`). No need to edit it in the code.
    - A red ✗ means it failed; click it and capture the error. **Re-run jobs** retries without deleting the release.

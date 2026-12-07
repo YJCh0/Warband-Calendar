@@ -283,6 +283,8 @@ local KO = { -- English -> Korean
     ["Your events overlap"] = "응답한 일정이 겹쳐요",
     ["accepted + tentative"] = "수락·미정",
     ["d"] = "일 후",
+    [" (%+d day)"] = " (%+d일)",
+    ["(realm) · your time "] = "(서버) · 내 시간 ",
     ["h"] = "시간 후",
     ["some %s scores"] = "일부 %s 점수",
     ["weeks"] = "주",
@@ -770,6 +772,11 @@ local function Snapshot()
     end
     local _, classFile = UnitClass("player")
     char.name, char.class, char.updated = name, classFile, time()
+    -- realm time zone as seconds from UTC, for the PC program / phone (f is created further down: call the API here)
+    if C_DateAndTime.GetServerTimeLocal and GetServerTime then
+        char.utcOff = math.floor((C_DateAndTime.GetServerTimeLocal() - GetServerTime()) / 900 + 0.5) * 900
+    end
+    DB.realmUtc = char.utcOff or DB.realmUtc
 
     for off = -1, 1 do SnapshotMonth(char, off) end
 
@@ -939,6 +946,29 @@ end
 -- Main frame
 ---------------------------------------------------------------------
 local f = CreateFrame("Frame", "WarbandCalendarFrame", UIParent, "BasicFrameTemplateWithInset")
+-- time zones: calendar times are REALM time, time() is THIS PC's clock (they differ outside Korea).
+-- f.RealmOffset(): the realm's wall clock minus this PC's wall clock, in seconds, rounded to 15 minutes.
+-- A realm time t (as time({...})) happens at the real moment t - f.RealmOffset().
+function f.RealmOffset()
+    local c = C_DateAndTime.GetCurrentCalendarTime()
+    if not (c and c.year and GetServerTime) then return 0 end
+    local asLocal = time({ year = c.year, month = c.month, day = c.monthDay, hour = c.hour, min = c.minute, sec = 0 })
+    return math.floor((asLocal - GetServerTime()) / 900 + 0.5) * 900
+end
+-- the realm's time zone as seconds from UTC (saved for the PC program and the phone page)
+function f.RealmUtcOffset()
+    if not (C_DateAndTime.GetServerTimeLocal and GetServerTime) then return nil end
+    return math.floor((C_DateAndTime.GetServerTimeLocal() - GetServerTime()) / 900 + 0.5) * 900
+end
+-- a realm time shown in this PC's time ("13:00", "01:00 +1d"); nil when both clocks agree
+function f.LocalTimeText(y, mo, d, h, mi)
+    local off = f.RealmOffset()
+    if off == 0 or not y then return nil end
+    local lt = date("*t", time({ year = y, month = mo, day = d, hour = h, min = mi, sec = 0 }) - off)
+    local dd = math.floor((time({ year = lt.year, month = lt.month, day = lt.day, hour = 12 })
+        - time({ year = y, month = mo, day = d, hour = 12 })) / 86400 + 0.5)
+    return string.format("%02d:%02d", lt.hour, lt.min) .. (dd ~= 0 and string.format(T(" (%+d day)"), dd) or "")
+end
 -- the game's own calendar entries, drawn as ribbons (Settings → Calendar display, all off by default)
 --   fest = festivals, brawl = PvP brawls, weekly = bonus events / timewalking, lock = raid lockouts end, reset = raid reset
 f.HOL_COLORS = { { 0.36, 0.78, 1.00 }, { 1.00, 0.52, 0.76 }, { 0.66, 0.54, 1.00 }, { 0.38, 0.90, 0.62 }, { 0.30, 0.86, 0.86 } }
@@ -1362,7 +1392,7 @@ panelTitle:SetWidth(PANEL_W - 132); panelTitle:SetWordWrap(false)
         -- time left (upcoming only)
         local when = ""
         if mode == "up" and ev.ts then
-            local mins = math.floor((ev.ts - time()) / 60 + 0.5)
+            local mins = math.floor((ev.ts - f.RealmOffset() - time()) / 60 + 0.5) -- realm time → real moment
             if mins <= 0 then when = T("|cff4ee88aIn progress|r")
             elseif mins < 60 then when = "|cffff9f1a" .. mins .. T(" min|r")
             elseif mins < 1440 then when = math.floor(mins / 60) .. T("h")
@@ -1690,7 +1720,7 @@ function Refresh()
         -- skip events that started more than 4 hours ago
         local cutoff = time() - 4 * 3600
         for _, ev in ipairs((f.Upcoming and f.Upcoming(30)) or {}) do
-            if not ev.ts or ev.ts >= cutoff then list[#list + 1] = ev end
+            if not ev.ts or ev.ts - f.RealmOffset() >= cutoff then list[#list + 1] = ev end
         end
         selKey = nil
         panelTitle:SetText(T("Upcoming"))
@@ -1787,7 +1817,7 @@ end
 
 function QueueEvent(offset, day, index, key)
     if not DB or queued[key] or (tries[key] or 0) >= 2 then return end
-    local future = string.sub(key, 1, 10) >= date("%Y-%m-%d")
+    local future = string.sub(key, 1, 10) >= date("%Y-%m-%d", time() + f.RealmOffset())
     local m0 = DB.info[key]
     local needInfo = not m0 or (m0.v or 1) < 2
     local r = DB.roster[key]
@@ -2135,7 +2165,9 @@ local function FillDetail(data)
     local diff = idx and DIFFICULTY[idx]
     local nameText = data.title or ""
     d.name:SetText(diff and string.format("|cff%02x%02x%02x%s|r", Byte(diff.color[1]), Byte(diff.color[2]), Byte(diff.color[3]), nameText) or nameText)
-    d.when:SetText(t and string.format(T("%d-%02d-%02d  %02d:%02d"), t.year, t.month, t.monthDay, t.hour, t.minute) or "")
+    local lt = t and f.LocalTimeText(t.year, t.month, t.monthDay, t.hour, t.minute)
+    d.when:SetText(t and (string.format(T("%d-%02d-%02d  %02d:%02d"), t.year, t.month, t.monthDay, t.hour, t.minute)
+        .. (lt and ("  |cff9a9aa8" .. T("(realm) · your time ") .. lt .. "|r") or "")) or "")
     if meta and meta.label then
         d.kind:SetText((TYPE_NAMES[meta.etype] or "") .. " - " .. meta.label)
     else
@@ -3827,16 +3859,11 @@ local function Nag()
 end
 
 -- calendar times are server time, so correct for the local clock offset (rounded to 15 minutes)
-local function RealmOffset()
-    local c = C_DateAndTime.GetCurrentCalendarTime()
-    local asLocal = time({ year = c.year, month = c.month, day = c.monthDay, hour = c.hour, min = c.minute, sec = 0 })
-    local off = asLocal - GetServerTime()
-    return math.floor(off / 900 + 0.5) * 900
-end
+local function RealmOffset() return f.RealmOffset() end
 
 -- merge every saved character's upcoming events by (time + title)
 local function UpcomingEvents(days)
-    local now = time()
+    local now = time() + RealmOffset()                   -- realm clock (event dates are realm dates)
     local from = date("%Y-%m-%d", now - 86400)
     local to = date("%Y-%m-%d", now + days * 86400)
     local byBase, list = {}, {}

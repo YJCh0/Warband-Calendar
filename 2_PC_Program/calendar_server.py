@@ -208,6 +208,7 @@ def build_calendar(db, scores, scores_generated=0, zones=None, main_zone=None, r
             "lang": i18n.LANG,                              # the mobile page follows the program language
             # the game calendar's own entries (ribbons), the add-on's display settings and the current raid week
             "dayItems": season.day_items(db, region), "display": season.addon_display(db),
+            "realmUtc": db.get("realmUtc"),             # the realm's UTC offset (s): event times are realm time
             "season": season.season_info(region)}
 
 

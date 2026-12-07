@@ -413,7 +413,7 @@ class MainWindow:
                    9, MUTED, wraplength=640).pack(fill="x", pady=(0, 6))
         grid = tk.Frame(b, bg=CARD); grid.pack(fill="x")
         self.t_disp = {}
-        for i, k in enumerate(list(season.GROUPS) + ["week"]):
+        for i, k in enumerate(list(season.GROUPS) + ["week", "localTime"]):
             cell = tk.Frame(grid, bg=CARD); cell.grid(row=i // 2, column=i % 2, sticky="ew", padx=(0, 16), pady=3)
             grid.columnconfigure(i % 2, weight=1, uniform="d")
             tx = tk.Frame(cell, bg=CARD); tx.pack(side="left", fill="x", expand=True)

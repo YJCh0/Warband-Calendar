@@ -1,6 +1,11 @@
 """Korean translations for the PC program (English source text -> Korean). Generated; edit freely."""
 
 KO = {
+    'Times in my time zone': '내 시간대로 보기',
+    "Event times are realm time, like in the game. Turn on to see this device's time instead": '일정 시간은 게임처럼 서버 시간이에요. 켜면 이 기기의 시간으로 바꿔 보여 줘요',
+    'Realm time {0}': '서버 시간 {0}',
+    'My time {0}': '내 시간 {0}',
+    ' ({0:+d} day)': ' ({0:+d}일)',
     'Weekly events': '주간 이벤트',
     'Raid schedule': '공격대 일정',
     'PvP brawls, bonus events, timewalking': 'PvP 난투, 보너스 이벤트, 시간여행',

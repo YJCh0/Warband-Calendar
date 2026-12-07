@@ -8,7 +8,7 @@ import calendar as pycal
 import json
 import time
 import tkinter as tk
-from datetime import date, datetime
+from datetime import date, datetime, timedelta, timezone
 import i18n
 import season
 from i18n import T, month_title
@@ -65,8 +65,25 @@ def parse_color(v):
 
 
 def ev_dt(ev):
+    """the time shown for an event (realm time, or this PC's time when that setting is on: see CalendarPage.events)"""
     y, m, d = (int(x) for x in ev["date"].split("-"))
     return datetime(y, m, d, int(ev["hour"]), int(ev["minute"]))
+
+
+def ev_abs(ev):
+    """the real moment of an event on this PC's clock (for "in 3h", past/upcoming). Event times are REALM time."""
+    return ev.get("_abs") or ev_dt(ev)
+
+
+def realm_to_local(naive, utc_off):
+    """realm wall time + the realm's UTC offset (seconds) → this PC's wall time (naive). None offset = same clock."""
+    if utc_off is None:
+        return naive
+    return naive.replace(tzinfo=timezone(timedelta(seconds=utc_off))).astimezone().replace(tzinfo=None)
+
+
+def local_utc_offset():
+    return round(datetime.now().astimezone().utcoffset().total_seconds() / 900) * 900
 
 
 def wd_of(dt):
@@ -74,7 +91,7 @@ def wd_of(dt):
 
 
 def rel_time(ev):
-    mins = round((ev_dt(ev) - datetime.now()).total_seconds() / 60)
+    mins = round((ev_abs(ev) - datetime.now()).total_seconds() / 60)
     if -240 < mins <= 0:
         return T("In progress"), KINDC["accept"]
     if mins <= 0:
@@ -332,7 +349,7 @@ class CalendarPage:
         return max((kind_of(c.get("status")) for c in m), key=lambda k: RANK[k])
 
     def needs(self, ev):
-        return any(kind_of(c.get("status")) == "pending" for c in self.mine(ev)) and ev_dt(ev) > datetime.now()
+        return any(kind_of(c.get("status")) == "pending" for c in self.mine(ev)) and ev_abs(ev) > datetime.now()
 
     # ------------------------------------------------------------------ the game calendar's own entries
     def disp(self, k):
@@ -380,15 +397,40 @@ class CalendarPage:
         widget.bind("<Enter>", show, add="+")
         widget.bind("<Leave>", hide, add="+")
 
-    def events(self):
+    def realm_utc(self):
+        """the realm's UTC offset in seconds (saved by the add-on); None = unknown (treated as this PC's zone)"""
+        v = (self.data or {}).get("realmUtc")
+        return int(v) if isinstance(v, (int, float)) else None
+
+    def tz_differs(self):
+        u = self.realm_utc()
+        return u is not None and u != local_utc_offset()
+
+    def timed_events(self):
+        """every event as a copy in the chosen zone (no filters)"""
         out = []
+        utc, mine = self.realm_utc(), self.tz_differs() and self.disp("localTime")
         for ev in (self.data or {}).get("events", []):
+            ev = dict(ev)
+            realm = ev_dt(ev)
+            ev["_realm"], ev["_abs"] = realm, realm_to_local(realm, utc)
+            if mine:
+                lt = ev["_abs"]
+                ev["date"], ev["hour"], ev["minute"] = lt.date().isoformat(), lt.hour, lt.minute
+            out.append(ev)
+        return out
+
+    def events(self):
+        """events with times in the chosen zone: realm time (default, like the game) or this PC's time.
+        Each copy keeps the realm time in "_realm" and the real moment in "_abs"."""
+        out = []
+        for ev in self.timed_events():
             if self.char and not any(c.get("char") == self.char for c in ev["mine"]):
                 continue
             if self.need_only and not self.needs(ev):
                 continue
             out.append(ev)
-        return sorted(out, key=ev_dt)
+        return sorted(out, key=ev_abs)
 
     # ------------------------------------------------------------------ interaction
     def shift(self, d):
@@ -440,7 +482,7 @@ class CalendarPage:
             upd = max([c.get("updated") or 0 for c in d.get("chars", [])] + [0])
             chip(T("Game data as of {0}", time.strftime("%m/%d %H:%M", time.localtime(upd)) if upd else T("unknown")))
             chip(T("{0} characters", len(d.get('chars', []))))
-            need = sum(1 for ev in d.get("events", []) if self.needs(ev))
+            need = sum(1 for ev in self.timed_events() if self.needs(ev))
             if need:
                 chip(T("{0} need a reply", need), "#1a1206", KINDC["tentative"], self.toggle_need)
         self.title.config(text=month_title(self.year, self.month))
@@ -578,7 +620,7 @@ class CalendarPage:
             self.L(box, self.error or T("Enable the add-on in game and log in/out once to save your events."), 10, MUTED,
                    wraplength=360).pack(fill="x")
             return
-        ev = next((e for e in self.data.get("events", []) if e["key"] == self.detail_key), None) if self.detail_key else None
+        ev = next((e for e in self.timed_events() if e["key"] == self.detail_key), None) if self.detail_key else None
         if ev:
             self._detail(box, ev)
         else:
@@ -608,7 +650,7 @@ class CalendarPage:
         for ev in evs:
             self._card(box, ev, False)
         now = datetime.now()
-        up = [e for e in self.events() if ev_dt(e) > now and e["date"] != dk][:10]
+        up = [e for e in self.events() if ev_abs(e) > now and e["date"] != dk][:10]
         if up:
             self._section(box, T("Upcoming"), T("{0} events", len(up)))
             for ev in up:
@@ -756,6 +798,15 @@ class CalendarPage:
         rel, relc = rel_time(ev)
         self.L(r, T("{2} {0}/{1} {3:%H:%M}", dt.month, dt.day, WD[wd_of(dt)], dt), 10, FG).pack(side="left")
         self.L(r, "  ·  " + rel, 10, relc).pack(side="left")
+        if self.tz_differs():
+            # the other clock too: realm time when showing my time, and the other way round
+            mine = self.disp("localTime")
+            other = ev["_realm"] if mine else ev["_abs"]
+            dd = (other.date() - dt.date()).days
+            txt = T("Realm time {0}", f"{other:%H:%M}") if mine else T("My time {0}", f"{other:%H:%M}")
+            if dd:
+                txt += T(" ({0:+d} day)", dd)
+            self.L(box, txt, 9, MUTED).pack(fill="x", pady=(2, 0))
         for text, fg, on in ((T("Locked"), GOLD, ev.get("locked")), (T("Overlap"), KINDC["tentative"], ev.get("overlap"))):
             if on:
                 tk.Label(r, text=text, font=self.F(8, True), bg=PANEL, fg=fg, padx=5,

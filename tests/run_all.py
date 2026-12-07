@@ -16,7 +16,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 ADDON_TESTS = os.path.join(HERE, "addon")
 TESTS = ["run.py", "preset_test.py", "caltest.py", "toggletest.py", "grouptest.py", "langtest.py",
-         "leavetest.py", "holtest.py", "lanetest.py", "weektest.py"]
+         "leavetest.py", "holtest.py", "lanetest.py", "weektest.py", "tztest.py"]
 BAD = re.compile(r"Traceback|LuaError|오류:|=== errors2? === \[[^\]]")
 
 

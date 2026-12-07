@@ -235,9 +235,14 @@ local _now = os.date('*t')
 local CAL = { days = {}, textures = {}, invites = {}, open = nil, month = _now.month, year = _now.year }
 M.CAL = CAL
 
+-- WBC_REALM_SHIFT: realm clock minus this PC's clock in hours (e.g. -17 for a US West realm seen from Korea)
+-- WBC_REALM_UTC: the realm's UTC offset in hours (default 9 = Korea)
+local REALM_SHIFT = (tonumber(os.getenv("WBC_REALM_SHIFT") or "0") or 0) * 3600
+local REALM_UTC = (tonumber(os.getenv("WBC_REALM_UTC") or "9") or 9) * 3600
 C_DateAndTime = {
+    GetServerTimeLocal = function() return os.time() + REALM_UTC end,
     GetCurrentCalendarTime = function()
-        local t = os.date("*t")
+        local t = os.date("*t", os.time() + REALM_SHIFT)
         return { year = t.year, month = t.month, monthDay = t.day, hour = t.hour, minute = t.min, weekday = t.wday }
     end,
     GetCurrentCalendarTimeDateOnly = function()

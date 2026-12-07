@@ -8,12 +8,15 @@ const root = path.join(__dirname, 'fixture');
 const page = path.join(__dirname, '..', '..', '2_PC_Program', 'mobile', 'index.html');
 const outDir = path.join(__dirname, '..', 'out');
 fs.mkdirSync(outDir, { recursive: true });
+let injectTz = null;   // second pass: pretend the realm is 17 hours behind this machine
 const srv = http.createServer((req, res) => {
   let p = decodeURIComponent(req.url.split('?')[0]); if (p === '/') p = '/index.html';
   const f = p === '/index.html' ? page : path.join(root, p);
   if (!fs.existsSync(f)) { res.writeHead(404); return res.end(); }
   res.writeHead(200, { 'Content-Type': p.endsWith('.json') ? 'application/json' : 'text/html; charset=utf-8' });
-  res.end(fs.readFileSync(f));
+  let body = fs.readFileSync(f);
+  if (injectTz != null && p.endsWith('calendar.json')) { const j = JSON.parse(body); j.realmUtc = injectTz; body = JSON.stringify(j); }
+  res.end(body);
 }).listen(0, async () => {
   const port = srv.address().port;
   const b = await chromium.launch();
@@ -28,6 +31,15 @@ const srv = http.createServer((req, res) => {
   await pg.click('.cell[data-date="2026-12-10"]'); await pg.waitForTimeout(200);
   await pg.screenshot({ path: path.join(outDir, 'mobile_calendar.png'), fullPage: true });
   console.log('stored:', await pg.evaluate(() => localStorage.getItem('wc_disp')), '| errors:', errs.length ? errs : 'none');
+  // time zones: realm 17h behind → the detail sheet shows "my time" too; with the setting on, times move
+  injectTz = (-new Date().getTimezoneOffset() * 60) - 17 * 3600;
+  await pg.reload(); await pg.waitForTimeout(700);
+  const key = fs.readFileSync(path.join(root, 'key.txt'), 'utf8').trim();
+  const before = await pg.evaluate((k) => { openDetail(k); const e = allEvents().find((x) => x.key === k); return [e.date, e.hour, otherTime(e)]; }, key);
+  await pg.evaluate(() => { setDisp('localTime', true); render(); });
+  const after = await pg.evaluate((k) => { const e = allEvents().find((x) => x.key === k); return [e.date, e.hour, otherTime(e)]; }, key);
+  console.log('tz realm view:', before, '| my time view:', after);
+  if (!before[2] || !after[2] || (before[0] === after[0] && before[1] === after[1])) errs.push('time zone check failed');
   await b.close(); srv.close();
   process.exitCode = errs.length ? 1 : 0;
 });

@@ -24,13 +24,15 @@ KIND_COLORS = {"brawl": "#ff665c", "weekly": "#ffc747", "lock": "#d699ff", "rese
 
 
 def group_label(g):
-    return {"fest": T("Festivals"), "weekly": T("Weekly events"), "raid": T("Raid schedule"), "week": T("Raid week counter")}[g]
+    return {"fest": T("Festivals"), "weekly": T("Weekly events"), "raid": T("Raid schedule"), "week": T("Raid week counter"),
+            "localTime": T("Times in my time zone")}[g]
 
 
 def group_hint(g):
     return {"fest": T("Darkmoon Faire and holidays"), "weekly": T("PvP brawls, bonus events, timewalking"),
             "raid": T("Raid opening day, raid reset days, your characters' lockouts ending"),
-            "week": T("Weeks since the current raid opened, above the calendar")}[g]
+            "week": T("Weeks since the current raid opened, above the calendar"),
+            "localTime": T("Event times are realm time, like in the game. Turn on to see this device's time instead")}[g]
 
 
 def fest_color(title):

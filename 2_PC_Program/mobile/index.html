@@ -224,7 +224,7 @@ h2 small { color: var(--muted); font-weight: 400; font-size: 12px; }
 // opened through Google Apps Script: the Drive data arrives as window.WC_DATA, refresh goes through google.script.run
 const GAS = typeof window.WC_DATA !== "undefined";
 /* ---------- language: follows the PC program (data.lang), otherwise the phone ---------- */
-const KO = { "Calendar": "달력", "Upcoming": "다가오는 일정", "Characters": "캐릭터", "Refresh": "새로고침", "Today": "오늘", "Tomorrow": "내일", "Previous month": "이전 달", "Next month": "다음 달", "Loading…": "불러오는 중…", "Invited": "초대됨", "Accepted": "수락", "Declined": "거절", "Confirmed": "확정", "Out": "불참", "Standby": "대기", "Signed up": "신청", "Not signed up": "미신청", "Tentative": "미정", "Mythic": "신화", "Heroic": "영웅", "Normal": "일반", "No reply": "응답 없음", "Tank": "탱", "Healer": "힐", "DPS": "딜", "Warrior": "전사", "Paladin": "성기사", "Hunter": "사냥꾼", "Rogue": "도적", "Priest": "사제", "Death Knight": "죽음의 기사", "Shaman": "주술사", "Mage": "마법사", "Warlock": "흑마법사", "Monk": "수도사", "Druid": "드루이드", "Demon Hunter": "악마 사냥꾼", "Evoker": "기원사", "Raid": "공격대", "Dungeon": "던전", "Meeting": "모임", "Other": "기타", "Sun Mon Tue Wed Thu Fri Sat": "일 월 화 수 목 금 토", "Locked": "잠김", "Overlap": "겹침", "Note": "메모", "Check difficulty": "난이도 확인", "In progress": "진행 중", "Past": "지남", "in {0} min": "{0}분 후", "in {0}h": "{0}시간 후", "in {0}d": "{0}일 후", "Never updated": "갱신 기록 없음", "Updated just now": "방금 갱신", "Updated {0}h ago": "{0}시간 전 갱신", "Updated {0}d ago": "{0}일 전 갱신", "Copied. Paste it into Discord or chat.": "복사했어요. 디스코드나 채팅에 붙여 넣으세요", "Long-press the text below to copy it": "아래 글을 길게 눌러 복사하세요", "All characters": "모든 캐릭터", "All": "전체", "Needs reply": "응답 필요", "Attending": "참가", "All difficulties": "모든 난이도", "Couldn't read the data from Drive.": "드라이브에서 데이터를 읽지 못했어요.", "No access. Scan the QR code again from 'Mobile' in the PC program.": "접속 권한이 없어요. PC 프로그램의 '모바일 연동'에서 QR 코드를 다시 찍어 열어 주세요.", "Server error {0}": "서버 오류 {0}", "Couldn't reach the PC program. Showing the last data received.": "PC 프로그램에 연결하지 못했어요. 마지막으로 받은 내용을 보여 드려요.", "Raid accepted": "공대 수락", "{0} players": "{0}명", "No upcoming events": "다가오는 일정이 없어요", "Next event you attend": "다음 참가 일정", "Next event": "다음 일정", "Attending in 7 days": "7일 안 참가", "My characters": "내 캐릭터", "Not accepted": "미수락", "Tap a day to see its events": "날짜를 눌러 일정을 확인하세요", "No events on this day": "이 날은 일정이 없어요", "Swipe the calendar left or right to change the month": "달력을 좌우로 밀면 달이 바뀌어요", "Cells: left stripe = difficulty": "칸의 시간 색: 왼쪽 띠 = 난이도", "time color = my response": "글자 = 내 응답", "a day that needs a reply": "응답이 필요한 날", "Nothing waiting for a reply 👍": "응답할 일정이 없어요 👍", "No events match": "조건에 맞는 일정이 없어요", "{0} events": "{0}개", "{0} · tap one to see only its events": "{0}명 · 누르면 그 캐릭터 일정만 봐요", "Next:": "다음:", "A character's events only update when you log in on that character.": "캐릭터의 일정은 그 캐릭터로 게임에 접속했을 때만 갱신돼요.", "Characters not updated for 3+ days": "3일 넘게 갱신되지 않은 캐릭터", "are shown in orange.": "는 주황색으로 표시돼요.", "unknown": "알 수 없음", "Drive saved {0}": "드라이브 {0} 저장", "Game data as of {0}": "게임 데이터 {0} 기준", "Offline (last saved copy)": "오프라인 (마지막 저장본)", "Unknown role": "역할 모름", "{0} accepted": "{0}명 수락", "of {0}": "{0}명 중", "avg": "평균", "Nobody here": "해당하는 사람이 없어요", "Accepted classes": "수락한 직업", "Missing classes: {0}": "없는 직업 {0}", "Every class is covered": "모든 직업 있어요", "Classes (tap for names)": "직업 (누르면 이름)", "Festivals": "축제", "Weekly events": "주간 이벤트", "Raid schedule": "공격대 일정", "Darkmoon Faire and holidays": "다크문 축제와 명절 이벤트", "PvP brawls, bonus events, timewalking": "PvP 난투, 보너스 이벤트, 시간여행", "Raid opening day, raid reset days, your characters' lockouts ending": "공격대 개방일, 레이드 초기화, 내 캐릭터 귀속 만료", "Weeks since the current raid opened, above the calendar": "현재 공격대가 열린 지 몇 주차인지 달력 위에 표시", "PvP brawls": "PvP 난투", "Bonus events / Timewalking": "보너스 이벤트·시간여행", "Raid lockouts": "공격대 귀속", "Raid reset days": "레이드 초기화", "Raid opening day": "공격대 개방일", "Raid week counter": "공격대 주차 표시", "Week {0}": "{0}주차", "day {0}": "{0}일째", "opens in {0} days": "개방까지 {0}일", "Calendar display": "달력 표시", "On": "켜짐", "Off": "꺼짐", "Ribbons for the game calendar's own entries, and the current raid's week. Starts from the add-on's settings; changes here only apply to this phone.": "기본 달력 항목을 색 띠로 보여 주고, 현재 공격대가 몇 주차인지 표시해요. 처음엔 게임(애드온) 설정을 따르고, 여기서 바꾸면 이 폰에만 적용돼요.", "Nobody accepted yet": "아직 수락한 사람이 없어요", "Everyone has replied.": "응답 안 한 사람이 없어요", "[{0} {1}] Not answered yet: {2}\nPlease accept or decline in the game calendar!": "[{0} {1}] 아직 응답 안 하신 분: {2}\n게임 달력에서 수락/거절 부탁드려요!", "[{0} {1}] Accepted {2}: {3}": "[{0} {1}] 수락 {2}명: {3}", "Target {0} · accepted {1}": "목표 {0}명 · 수락 {1}명", "{0} short": "부족 {0}명", "{0} over": "초과 {0}명", "Full": "인원 충족", "Close": "닫기", "When": "일시", "Location": "장소", "Created by": "만든 캐릭터", "Description": "초청 메모", "My private note": "내 개인 메모", "Raid roster": "공대", "{0} invited": "{0}명 초대", "logs {0}/{1}": "로그 {0}/{1}명", "Log basis:": "로그 기준:", "(manual)": "(수동 지정)", "(fix it with 'Set basis' in the in-game detail window)": "(게임 안 세부 창의 '기준 지정'으로 바로잡을 수 있어요)", "No score for this raid; another raid's score is shown instead.": "이 레이드 점수가 없어 다른 레이드 점수로 대신 보여 주는 사람이에요.", "Copy who hasn't replied": "응답 안 한 사람 복사", "Copy accepted list": "수락 명단 복사", "Invitee data saved {0}.": "참가자 정보는 {0}에 저장된 내용이에요.", "No invitee data for this event yet.<br>Open it once in game to save it.": "이 일정의 참가자 정보가 아직 저장되지 않았어요.<br>게임에서 이 일정을 한 번 열어 보면 저장돼요.", "Refreshing…": "새로고침 중…", "Refreshed": "새로고침했어요" };
+const KO = { "Calendar": "달력", "Upcoming": "다가오는 일정", "Characters": "캐릭터", "Refresh": "새로고침", "Today": "오늘", "Tomorrow": "내일", "Previous month": "이전 달", "Next month": "다음 달", "Loading…": "불러오는 중…", "Invited": "초대됨", "Accepted": "수락", "Declined": "거절", "Confirmed": "확정", "Out": "불참", "Standby": "대기", "Signed up": "신청", "Not signed up": "미신청", "Tentative": "미정", "Mythic": "신화", "Heroic": "영웅", "Normal": "일반", "No reply": "응답 없음", "Tank": "탱", "Healer": "힐", "DPS": "딜", "Warrior": "전사", "Paladin": "성기사", "Hunter": "사냥꾼", "Rogue": "도적", "Priest": "사제", "Death Knight": "죽음의 기사", "Shaman": "주술사", "Mage": "마법사", "Warlock": "흑마법사", "Monk": "수도사", "Druid": "드루이드", "Demon Hunter": "악마 사냥꾼", "Evoker": "기원사", "Raid": "공격대", "Dungeon": "던전", "Meeting": "모임", "Other": "기타", "Sun Mon Tue Wed Thu Fri Sat": "일 월 화 수 목 금 토", "Locked": "잠김", "Overlap": "겹침", "Note": "메모", "Check difficulty": "난이도 확인", "In progress": "진행 중", "Past": "지남", "in {0} min": "{0}분 후", "in {0}h": "{0}시간 후", "in {0}d": "{0}일 후", "Never updated": "갱신 기록 없음", "Updated just now": "방금 갱신", "Updated {0}h ago": "{0}시간 전 갱신", "Updated {0}d ago": "{0}일 전 갱신", "Copied. Paste it into Discord or chat.": "복사했어요. 디스코드나 채팅에 붙여 넣으세요", "Long-press the text below to copy it": "아래 글을 길게 눌러 복사하세요", "All characters": "모든 캐릭터", "All": "전체", "Needs reply": "응답 필요", "Attending": "참가", "All difficulties": "모든 난이도", "Couldn't read the data from Drive.": "드라이브에서 데이터를 읽지 못했어요.", "No access. Scan the QR code again from 'Mobile' in the PC program.": "접속 권한이 없어요. PC 프로그램의 '모바일 연동'에서 QR 코드를 다시 찍어 열어 주세요.", "Server error {0}": "서버 오류 {0}", "Couldn't reach the PC program. Showing the last data received.": "PC 프로그램에 연결하지 못했어요. 마지막으로 받은 내용을 보여 드려요.", "Raid accepted": "공대 수락", "{0} players": "{0}명", "No upcoming events": "다가오는 일정이 없어요", "Next event you attend": "다음 참가 일정", "Next event": "다음 일정", "Attending in 7 days": "7일 안 참가", "My characters": "내 캐릭터", "Not accepted": "미수락", "Tap a day to see its events": "날짜를 눌러 일정을 확인하세요", "No events on this day": "이 날은 일정이 없어요", "Swipe the calendar left or right to change the month": "달력을 좌우로 밀면 달이 바뀌어요", "Cells: left stripe = difficulty": "칸의 시간 색: 왼쪽 띠 = 난이도", "time color = my response": "글자 = 내 응답", "a day that needs a reply": "응답이 필요한 날", "Nothing waiting for a reply 👍": "응답할 일정이 없어요 👍", "No events match": "조건에 맞는 일정이 없어요", "{0} events": "{0}개", "{0} · tap one to see only its events": "{0}명 · 누르면 그 캐릭터 일정만 봐요", "Next:": "다음:", "A character's events only update when you log in on that character.": "캐릭터의 일정은 그 캐릭터로 게임에 접속했을 때만 갱신돼요.", "Characters not updated for 3+ days": "3일 넘게 갱신되지 않은 캐릭터", "are shown in orange.": "는 주황색으로 표시돼요.", "unknown": "알 수 없음", "Drive saved {0}": "드라이브 {0} 저장", "Game data as of {0}": "게임 데이터 {0} 기준", "Offline (last saved copy)": "오프라인 (마지막 저장본)", "Unknown role": "역할 모름", "{0} accepted": "{0}명 수락", "of {0}": "{0}명 중", "avg": "평균", "Nobody here": "해당하는 사람이 없어요", "Accepted classes": "수락한 직업", "Missing classes: {0}": "없는 직업 {0}", "Every class is covered": "모든 직업 있어요", "Classes (tap for names)": "직업 (누르면 이름)", "Festivals": "축제", "Weekly events": "주간 이벤트", "Raid schedule": "공격대 일정", "Darkmoon Faire and holidays": "다크문 축제와 명절 이벤트", "PvP brawls, bonus events, timewalking": "PvP 난투, 보너스 이벤트, 시간여행", "Raid opening day, raid reset days, your characters' lockouts ending": "공격대 개방일, 레이드 초기화, 내 캐릭터 귀속 만료", "Weeks since the current raid opened, above the calendar": "현재 공격대가 열린 지 몇 주차인지 달력 위에 표시", "PvP brawls": "PvP 난투", "Bonus events / Timewalking": "보너스 이벤트·시간여행", "Raid lockouts": "공격대 귀속", "Raid reset days": "레이드 초기화", "Raid opening day": "공격대 개방일", "Raid week counter": "공격대 주차 표시", "Week {0}": "{0}주차", "day {0}": "{0}일째", "opens in {0} days": "개방까지 {0}일", "Calendar display": "달력 표시", "Times in my time zone": "내 시간대로 보기", "Event times are realm time, like in the game. Turn on to see this device's time instead": "일정 시간은 게임처럼 서버 시간이에요. 켜면 이 기기의 시간으로 바꿔 보여 줘요", "Realm time {0}": "서버 시간 {0}", "My time {0}": "내 시간 {0}", " ({0} day)": " ({0}일)", "On": "켜짐", "Off": "꺼짐", "Ribbons for the game calendar's own entries, and the current raid's week. Starts from the add-on's settings; changes here only apply to this phone.": "기본 달력 항목을 색 띠로 보여 주고, 현재 공격대가 몇 주차인지 표시해요. 처음엔 게임(애드온) 설정을 따르고, 여기서 바꾸면 이 폰에만 적용돼요.", "Nobody accepted yet": "아직 수락한 사람이 없어요", "Everyone has replied.": "응답 안 한 사람이 없어요", "[{0} {1}] Not answered yet: {2}\nPlease accept or decline in the game calendar!": "[{0} {1}] 아직 응답 안 하신 분: {2}\n게임 달력에서 수락/거절 부탁드려요!", "[{0} {1}] Accepted {2}: {3}": "[{0} {1}] 수락 {2}명: {3}", "Target {0} · accepted {1}": "목표 {0}명 · 수락 {1}명", "{0} short": "부족 {0}명", "{0} over": "초과 {0}명", "Full": "인원 충족", "Close": "닫기", "When": "일시", "Location": "장소", "Created by": "만든 캐릭터", "Description": "초청 메모", "My private note": "내 개인 메모", "Raid roster": "공대", "{0} invited": "{0}명 초대", "logs {0}/{1}": "로그 {0}/{1}명", "Log basis:": "로그 기준:", "(manual)": "(수동 지정)", "(fix it with 'Set basis' in the in-game detail window)": "(게임 안 세부 창의 '기준 지정'으로 바로잡을 수 있어요)", "No score for this raid; another raid's score is shown instead.": "이 레이드 점수가 없어 다른 레이드 점수로 대신 보여 주는 사람이에요.", "Copy who hasn't replied": "응답 안 한 사람 복사", "Copy accepted list": "수락 명단 복사", "Invitee data saved {0}.": "참가자 정보는 {0}에 저장된 내용이에요.", "No invitee data for this event yet.<br>Open it once in game to save it.": "이 일정의 참가자 정보가 아직 저장되지 않았어요.<br>게임에서 이 일정을 한 번 열어 보면 저장돼요.", "Refreshing…": "새로고침 중…", "Refreshed": "새로고침했어요" };
 let LANG = (GAS && window.WC_DATA && window.WC_DATA.lang) || (() => { try { return JSON.parse(localStorage.getItem("wc_cache") || "{}").lang; } catch (e) { return null; } })()
   || ((navigator.language || "").toLowerCase().startsWith("ko") ? "ko" : "en");
 function T(s, ...a) { let t = LANG === "ko" ? (KO[s] || s) : s; a.forEach((v, i) => { t = t.split("{" + i + "}").join(v); }); return t; }
@@ -284,7 +284,34 @@ const dkey = (y, m, d) => `${y}-${pad(m)}-${pad(d)}`;
 const todayKey = () => { const t = new Date(); return dkey(t.getFullYear(), t.getMonth() + 1, t.getDate()); };
 const kindOf = (s) => (s === 1 || s === 3 || s === 6) ? "accept" : (s === 2 || s === 4) ? "decline" : (s === 8 || s === 5) ? "tentative" : "pending";
 const diffInfo = (ev) => DIFF[ev.diff] || { name: null, color: "var(--unknown)" };
+// the shown time of an event (realm time, or this phone's time with "Times in my time zone": see prepTimes)
 const evDate = (ev) => new Date(`${ev.date}T${pad(ev.hour)}:${pad(ev.minute)}:00`);
+// the real moment of an event (ms) — use it for "in 3h", past/upcoming. Event times are REALM time.
+const evAbs = (ev) => (ev._abs != null ? ev._abs : evDate(ev).getTime());
+const realmUtc = () => (st.data && typeof st.data.realmUtc === "number" ? st.data.realmUtc : null);
+const tzDiffers = () => realmUtc() != null && realmUtc() !== -new Date().getTimezoneOffset() * 60;
+function prepTimes() {
+  if (!st.data) return;
+  const utc = realmUtc(), mine = tzDiffers() && disp("localTime");
+  for (const ev of st.data.events || []) {
+    if (!ev._r) ev._r = { date: ev.date, hour: ev.hour, minute: ev.minute };
+    const [y, m, d] = ev._r.date.split("-").map(Number);
+    ev._abs = utc == null ? new Date(y, m - 1, d, ev._r.hour, ev._r.minute).getTime() : Date.UTC(y, m - 1, d, ev._r.hour, ev._r.minute) - utc * 1000;
+    if (mine) {
+      const lt = new Date(ev._abs);
+      Object.assign(ev, { date: dkey(lt.getFullYear(), lt.getMonth() + 1, lt.getDate()), hour: lt.getHours(), minute: lt.getMinutes() });
+    } else Object.assign(ev, ev._r);
+  }
+}
+// the other clock for the detail sheet: "Realm time 20:00" or "My time 04:00 (+1 day)"
+function otherTime(ev) {
+  if (!tzDiffers()) return "";
+  const mine = disp("localTime"), shown = evDate(ev);
+  const other = mine ? new Date(`${ev._r.date}T${pad(ev._r.hour)}:${pad(ev._r.minute)}:00`) : new Date(ev._abs);
+  const dd = Math.round((new Date(other.getFullYear(), other.getMonth(), other.getDate()) - new Date(shown.getFullYear(), shown.getMonth(), shown.getDate())) / 864e5);
+  const hm = `${pad(other.getHours())}:${pad(other.getMinutes())}`;
+  return (mine ? T("Realm time {0}", hm) : T("My time {0}", hm)) + (dd ? T(" ({0} day)", (dd > 0 ? "+" : "") + dd) : "");
+}
 const evTime = (ev) => `${pad(ev.hour)}:${pad(ev.minute)}`;
 function parseColor(v) {
   if (v >= 100) return "#e5cc80"; if (v >= 99) return "#e268a8"; if (v >= 95) return "#ff8000";
@@ -293,7 +320,7 @@ function parseColor(v) {
 const classSpan = (name, cls) => `<span style="color:${CLASS_COLOR[cls] || "#ddd"}">${esc(name)}</span>`;
 const shortName = (full) => { const i = (full || "").indexOf("-"); return i < 0 ? [full, ""] : [full.slice(0, i), full.slice(i + 1)]; };
 function relTime(ev) {
-  const mins = Math.round((evDate(ev) - Date.now()) / 60000);
+  const mins = Math.round((evAbs(ev) - Date.now()) / 60000);
   if (mins <= 0 && mins > -240) return { t: T("In progress"), c: KINDC.accept };
   if (mins <= 0) return { t: T("Past"), c: "var(--dim)" };
   if (mins < 60) return { t: T("in {0} min", mins), c: KINDC.tentative };
@@ -332,7 +359,7 @@ function copyText(text) {
 // only the chosen character (everyone when none is chosen); responses are judged by those characters
 const mineOf = (ev) => st.char ? ev.mine.filter((c) => c.char === st.char) : ev.mine;
 const myKind = (ev) => { const m = mineOf(ev); return m.length ? m.reduce((b, c) => RANK[kindOf(c.status)] > RANK[b] ? kindOf(c.status) : b, "decline") : "pending"; };
-const needsReply = (ev) => mineOf(ev).some((c) => kindOf(c.status) === "pending") && evDate(ev) > Date.now();
+const needsReply = (ev) => mineOf(ev).some((c) => kindOf(c.status) === "pending") && evAbs(ev) > Date.now();
 const joining = (ev) => mineOf(ev).some((c) => kindOf(c.status) === "accept");
 function passes(ev) {
   if (st.char && !ev.mine.some((c) => c.char === st.char)) return false;
@@ -432,11 +459,11 @@ function cardHtml(ev, showDate) {
 function heroHtml() {
   const t = Date.now();
   const base = allEvents().filter((e) => !st.char || e.mine.some((c) => c.char === st.char));
-  const upcoming = base.filter((e) => evDate(e) > t - 4 * 3600e3).sort((a, b) => evDate(a) - evDate(b));
+  const upcoming = base.filter((e) => evAbs(e) > t - 4 * 3600e3).sort((a, b) => evAbs(a) - evAbs(b));
   const next = upcoming.find(joining) || upcoming[0];
   const need = base.filter(needsReply).length;
   const weekEnd = t + 7 * 86400e3;
-  const joinWeek = base.filter((e) => joining(e) && evDate(e) > t && evDate(e) < weekEnd).length;
+  const joinWeek = base.filter((e) => joining(e) && evAbs(e) > t && evAbs(e) < weekEnd).length;
   let main = `<div class="when muted">${T("No upcoming events")}</div>`;
   if (next) {
     const d = diffInfo(next), rt = relTime(next), dt = evDate(next), lab = dayLabel(next.date);
@@ -453,10 +480,11 @@ function heroHtml() {
 
 /* ---------- the game calendar's own entries + raid week ---------- */
 // three switches + the week counter, same as the add-on's Settings
-const DISP_KINDS = ["fest", "weekly", "raid", "week"];
-const DISP_NAME = { fest: "Festivals", weekly: "Weekly events", raid: "Raid schedule", week: "Raid week counter" };
+const DISP_KINDS = ["fest", "weekly", "raid", "week", "localTime"];
+const DISP_NAME = { fest: "Festivals", weekly: "Weekly events", raid: "Raid schedule", week: "Raid week counter", localTime: "Times in my time zone" };
 const DISP_HINT = { fest: "Darkmoon Faire and holidays", weekly: "PvP brawls, bonus events, timewalking",
-  raid: "Raid opening day, raid reset days, your characters' lockouts ending", week: "Weeks since the current raid opened, above the calendar" };
+  raid: "Raid opening day, raid reset days, your characters' lockouts ending", week: "Weeks since the current raid opened, above the calendar",
+  localTime: "Event times are realm time, like in the game. Turn on to see this device's time instead" };
 const GROUP_OF = { fest: "fest", brawl: "weekly", weekly: "weekly", lock: "raid", reset: "raid", raid: "raid" };
 let dispOwn = {}; try { dispOwn = JSON.parse(localStorage.getItem("wc_disp") || "{}"); } catch (e) {}
 // this phone's own choice, else the add-on's setting
@@ -552,7 +580,7 @@ function renderCalendar() {
 /* ---------- upcoming ---------- */
 function renderList() {
   const tk = todayKey();
-  const evs = shown().filter((e) => e.date >= tk && evDate(e) > Date.now() - 4 * 3600e3).sort((a, b) => evDate(a) - evDate(b));
+  const evs = shown().filter((e) => e.date >= tk && evAbs(e) > Date.now() - 4 * 3600e3).sort((a, b) => evAbs(a) - evAbs(b));
   let html = heroHtml();
   if (!evs.length) { $("#main").innerHTML = html + `<div class="empty-msg">${st.kind === "need" ? T("Nothing waiting for a reply 👍") : T("No events match")}</div>`; return; }
   // cards with a date column, like the in-game 'Upcoming' tab
@@ -566,7 +594,7 @@ function renderChars() {
   const chars = st.data.chars.slice().sort((a, b) => String(a.name).localeCompare(String(b.name), locale()));
   let html = `<h2>${T("My characters")} <small>${T("{0} · tap one to see only its events", chars.length)}</small></h2>`;
   for (const c of chars) {
-    const evs = allEvents().filter((e) => evDate(e) > t - 4 * 3600e3 && e.mine.some((m) => m.char === c.key)).sort((a, b) => evDate(a) - evDate(b));
+    const evs = allEvents().filter((e) => evAbs(e) > t - 4 * 3600e3 && e.mine.some((m) => m.char === c.key)).sort((a, b) => evAbs(a) - evAbs(b));
     const st_ = (e) => kindOf((e.mine.find((m) => m.char === c.key) || {}).status);
     const join = evs.filter((e) => st_(e) === "accept"), need = evs.filter((e) => st_(e) === "pending");
     const next = join[0] || evs[0];
@@ -591,6 +619,7 @@ function statusLine() {
   return T("Game data as of {0}", when) + drive + (st.offline ? ` · <b>${T("Offline (last saved copy)")}</b>` : "");
 }
 function render() {
+  prepTimes();
   const titles = { cal: monthTitle(st.year, st.month), list: T("Upcoming"), chars: T("My characters") };
   $("#title").textContent = titles[st.tab];
   for (const id of ["#prev", "#next", "#today"]) $(id).style.visibility = st.tab === "cal" ? "visible" : "hidden";
@@ -694,7 +723,7 @@ function openDetail(key) {
   $("#panel").innerHTML = `<div class="grab"></div>
     <div class="head"><h3 style="color:${KINDC[k]}">${esc(ev.title)}</h3>${d.name ? `<span class="chip" style="background:${d.color};margin-top:4px">${d.name}</span>` : ""}<button id="close">${T("Close")}</button></div>
     <div class="badges">${tags(ev)}<span class="pill" style="color:${rt.c}">${rt.t}</span></div>
-    <div class="kv"><div>${T("When")}</div><div>${dayTitle(dt)} ${evTime(ev)}</div>
+    <div class="kv"><div>${T("When")}</div><div>${dayTitle(dt)} ${evTime(ev)}${otherTime(ev) ? `<br><span class="muted">${otherTime(ev)}</span>` : ""}</div>
       ${ev.label ? `<div>${T("Location")}</div><div>${esc(ETYPE[ev.etype] || "")} - ${esc(ev.label)}</div>` : ""}
       ${ev.creator ? `<div>${T("Created by")}</div><div>${esc(ev.creator)}</div>` : ""}
       <div>${T("My characters")}</div><div>${mine}</div></div>
