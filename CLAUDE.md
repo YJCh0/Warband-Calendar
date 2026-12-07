@@ -49,7 +49,7 @@ WarbandCalendarDB                       reads WTF/.../SavedVariables/WarbandCale
 - Toggle pitfall: `x and nil or false` is always `false`. Use if/else.
 - The game fonts lack many symbols (▸ ▾ emoji). Stick to ASCII like `[+]`.
 - Settings live in `WarbandCalendarDB.settings`. Ribbon switches: `holidays`, `showWeekly`, `showRaid` (off by default),
-  `raidWeek` (on unless `false`). PC/phone only: `localTime` (times in this device's zone). Turning one on also turns on the game calendar's own filter CVars (`f.EnableGameFilters`).
+  `raidWeek` (on unless `false`). `ribbonSimple` (all ribbons thin, off). PC/phone only: `localTime` (times in this device's zone). Turning one on also turns on the game calendar's own filter CVars (`f.EnableGameFilters`).
 
 ## The current raid / season (update when a new season comes out)
 

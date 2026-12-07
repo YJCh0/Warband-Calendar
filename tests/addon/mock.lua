@@ -214,6 +214,9 @@ function CreateFrame(kind, name, parent, template) return newFrame(kind, name, p
 UIParent = newFrame("Frame", "UIParent", nil)
 Minimap = newFrame("Frame", "Minimap", UIParent)
 GameTooltip = newFrame("GameTooltip", "GameTooltip", UIParent)
+M.tooltipLines = {}
+function GameTooltip:SetOwner() M.tooltipLines = {}; return self end
+function GameTooltip:AddLine(t) M.tooltipLines[#M.tooltipLines + 1] = t; return self end
 M.frames = allFrames
 M.errors = {}
 M.popups = {}

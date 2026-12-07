@@ -338,6 +338,10 @@ local KO = { -- English -> Korean
     ["|cff4ee88aShow|r"] = "|cff4ee88a표시|r",
     ["|cffff6060Hide|r"] = "|cffff6060숨김|r",
     ["Raid reset"] = "레이드 초기화",
+    ["Simple ribbons"] = "단순한 띠",
+    ["Show the game's entries only as thin color lines. Their names stay in the day list and when you hover a day."] = "기본 달력 항목을 이름 없이 얇은 색 선으로만 보여 줘요. 이름은 오른쪽 목록과 날짜에 마우스를 올리면 나와요.",
+    ["|cff4ee88aOn|r"] = "|cff4ee88a켜짐|r",
+    ["|cffff6060Off|r"] = "|cffff6060꺼짐|r",
     ["Lockouts end (%d)"] = "귀속 만료 (%d)",
     ["The Venomous Abyss"] = "맹독 심연",
     ["%s opens"] = "%s 개방",
@@ -1235,20 +1239,29 @@ for i = 1, 42 do
     -- the game's own entries (festivals, brawls, lockouts...): soft ribbons, lane 1 behind the date row, more below it
     c.lanes = {}
     c.col = col
+    -- hover a day: everything on it (the game's entries, then every event with my response and who accepted)
     c:SetScript("OnEnter", function(self)
-        if not (self.dayItems and #self.dayItems > 0) then return end
+        local evs = self.day and GetDay(viewYear, viewMonth, self.day) or {}
+        if not ((self.dayItems and #self.dayItems > 0) or #evs > 0) then return end
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         GameTooltip:AddLine(string.format(T("%d/%d"), viewMonth, self.day or 0), 1, 0.82, 0)
-        for _, it in ipairs(self.dayItems) do
+        for _, it in ipairs(self.dayItems or {}) do
             GameTooltip:AddLine(it.label, 0.55 + it.col[1] * 0.45, 0.55 + it.col[2] * 0.45, 0.55 + it.col[3] * 0.45)
             for _, l in ipairs(it.tip or {}) do GameTooltip:AddLine("   " .. l, 0.85, 0.85, 0.88) end
+        end
+        for _, ev in ipairs(evs) do
+            local col = DiffColor(ev) or NEUTRAL
+            GameTooltip:AddLine(string.format("|cff%02x%02x%02x|||r ", Byte(col[1]), Byte(col[2]), Byte(col[3]))
+                .. Paint(string.format("%02d:%02d %s", ev.hour, ev.minute, DispTitle(ev)), MyKind(ev)))
+            local acc = AcceptedLine(ev)
+            if acc and acc ~= "" then GameTooltip:AddLine("     " .. acc, 1, 1, 1) end
         end
         GameTooltip:Show()
     end)
     c:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
     c.slots = {}
-    for j = 1, 2 do
+    for j = 1, 4 do
         local y = -22 - (j - 1) * (SLOT_H + 2)
         local s = {}
         s.bg = c:CreateTexture(nil, "ARTWORK")
@@ -1604,27 +1617,38 @@ footer:SetWidth(PANEL_W); footer:SetTextColor(0.7, 0.7, 0.7)
 -- Drawing
 ---------------------------------------------------------------------
 -- move a cell's two event slots down when ribbons take room (y0 = top of the first slot)
-function f.PlaceSlots(c, y0)
-    if c.y0 == y0 then return end
-    c.y0 = y0
+-- compact = one line per event ("21:00 Mythic", no character line) for busy days
+f.SLOT_C = 16
+function f.PlaceSlots(c, y0, compact)
+    if c.y0 == y0 and c.compact == compact then return end
+    c.y0, c.compact = y0, compact
     for j, sl in ipairs(c.slots) do
-        local y = y0 - (j - 1) * (SLOT_H + 2)
+        local y = y0 - (j - 1) * (compact and (f.SLOT_C + 1) or (SLOT_H + 2))
         sl.bg:ClearAllPoints()
         sl.bg:SetPoint("TOPLEFT", c, "TOPLEFT", 1, y); sl.bg:SetPoint("TOPRIGHT", c, "TOPRIGHT", -1, y)
-        sl.time:ClearAllPoints(); sl.time:SetPoint("TOPLEFT", c, "TOPLEFT", 4, y - 3)
+        sl.bg:SetHeight(compact and f.SLOT_C or SLOT_H)
+        sl.time:ClearAllPoints(); sl.time:SetPoint("TOPLEFT", c, "TOPLEFT", 4, y - (compact and 2 or 3))
         sl.lock:ClearAllPoints(); sl.lock:SetPoint("TOPRIGHT", c, "TOPRIGHT", -4, y - 5)
         sl.warn:ClearAllPoints(); sl.warn:SetPoint("TOPRIGHT", c, "TOPRIGHT", -4, y - 19)
         sl.name:ClearAllPoints(); sl.name:SetPoint("TOPLEFT", c, "TOPLEFT", 4, y - 18)
     end
 end
 
--- ribbons in a cell: lane 1 sits behind the date row, lanes 2+ stack below it (13 px each)
+-- ribbons in a cell: lane 1 sits behind the date row with its name; lanes 2+ are thin color lines below it
+-- (5 px each) so busy days keep room for events. Simple view (Settings): every lane a thin line, no names.
+f.LANE_THIN = 5
+function f.LaneRoom(lay)    -- height the ribbons take below the date row
+    if not lay or lay.max == 0 then return 0 end
+    return (DB.settings.ribbonSimple and lay.max or (lay.max - 1)) * f.LANE_THIN
+end
 function f.DrawLanes(c, lay, day, hasMore)
     c.dayItems = lay and lay.items or nil
-    local used = {}
+    local used, simple = {}, DB.settings.ribbonSimple
     for ln, it in pairs((lay and lay.lanes) or {}) do
-        local top = (ln == 1) and -3 or (-21 - (ln - 2) * 13)
-        local h = (ln == 1) and 16 or 12
+        local thin = simple or ln > 1
+        local k = simple and ln or (ln - 1)               -- index among the thin lines
+        local top = thin and (-20 - (k - 1) * f.LANE_THIN) or -3
+        local h = thin and (f.LANE_THIN - 1) or 16
         if -top + h <= CELL_H - 3 then -- lanes that don't fit stay in the tooltip
             local L = c.lanes[ln]
             if not L then
@@ -1638,16 +1662,16 @@ function f.DrawLanes(c, lay, day, hasMore)
             L.bar:SetPoint("TOPLEFT", c, "TOPLEFT", it.first and 2 or 0, top)
             -- +3 bridges the gap to the next day (not past the last column)
             L.bar:SetPoint("BOTTOMRIGHT", c, "TOPRIGHT", (it.last or c.col == 6) and -2 or 3, top - h)
-            L.bar:SetColorTexture(hc[1], hc[2], hc[3], ln == 1 and 0.26 or 0.34)
+            L.bar:SetColorTexture(hc[1], hc[2], hc[3], thin and 0.75 or 0.26)
             L.cap:ClearAllPoints()
             L.cap:SetPoint("TOPLEFT", L.bar, "TOPLEFT"); L.cap:SetPoint("BOTTOMLEFT", L.bar, "BOTTOMLEFT")
             L.cap:SetColorTexture(hc[1], hc[2], hc[3], 0.95)
-            L.cap:SetShown(it.first)
+            L.cap:SetShown(it.first and not thin)
             -- the name on the first day, and again at the start of each week row / month
-            local named = it.first or c.col == 0 or day == 1
+            local named = not thin and (it.first or c.col == 0 or day == 1)
             L.text:ClearAllPoints()
-            L.text:SetPoint("TOPLEFT", c, "TOPLEFT", ln == 1 and 24 or 6, top - (ln == 1 and 3 or 1))
-            L.text:SetWidth(CELL_W - (ln == 1 and (hasMore and 52 or 30) or 12))
+            L.text:SetPoint("TOPLEFT", c, "TOPLEFT", 24, top - 3)
+            L.text:SetWidth(CELL_W - (hasMore and 52 or 30))
             L.text:SetTextColor(0.6 + hc[1] * 0.4, 0.6 + hc[2] * 0.4, 0.6 + hc[3] * 0.4)
             L.text:SetText(named and it.label or "")
             L.bar:Show(); used[ln] = true
@@ -1688,13 +1712,23 @@ function Refresh()
 
             local list = GetDay(viewYear, viewMonth, day)
             local lay = f.lanesLayout and f.lanesLayout[day]
-            local extra = lay and math.max(0, lay.max - 1) or 0
-            local fit = math.min(2, math.max(0, math.floor((CELL_H + 3 - 22 - extra * 13) / (SLOT_H + 2))))
-            f.PlaceSlots(c, -22 - extra * 13)
+            local room = f.LaneRoom(lay)
+            -- two-line events while they fit; otherwise one line each (up to 4), the rest counted in +N
+            local fit = math.min(2, math.max(0, math.floor((CELL_H + 2 - 22 - room) / (SLOT_H + 2))))
+            local compact = #list > fit
+            if compact then fit = math.min(4, math.max(0, math.floor((CELL_H - 22 - room) / (f.SLOT_C + 1)))) end
+            f.PlaceSlots(c, -22 - room, compact)
             f.DrawLanes(c, lay, day, #list > fit)
-            for j = 1, 2 do
+            for j = 1, 4 do
                 local s, ev = c.slots[j], (j <= fit) and list[j] or nil
-                if ev then
+                if ev and compact then
+                    local col = DiffColor(ev) or NEUTRAL
+                    s.bg:SetColorTexture(col[1] * 0.62, col[2] * 0.62, col[3] * 0.62, 0.85)
+                    s.bg:Show()
+                    s.time:SetText(Paint(string.format("%02d:%02d %s", ev.hour, ev.minute, DispTitle(ev)), MyKind(ev)))
+                    s.time:SetWidth(CELL_W - 10)
+                    s.lock:Hide(); s.warn:Hide(); s.name:SetText("")
+                elseif ev then
                     local col = DiffColor(ev) or NEUTRAL
                     s.bg:SetColorTexture(col[1] * 0.62, col[2] * 0.62, col[3] * 0.62, 0.85) -- a bit darker so the text stands out
                     s.bg:Show()
@@ -4293,7 +4327,7 @@ AddFont(T("Damage numbers"), DAMAGE_TEXT_FONT)
 AddFont(T("Nameplates"), NAMEPLATE_FONT)
 
 S = CreateFrame("Frame", "WarbandCalendarSettings", UIParent, "BasicFrameTemplateWithInset")
-S:SetSize(840, 990)
+S:SetSize(840, 1022)
 S:SetPoint("CENTER", 0, 30)
 S:SetFrameStrata("DIALOG")
 S:SetMovable(true); S:EnableMouse(true); S:SetClampedToScreen(true)
@@ -4662,10 +4696,23 @@ for i, k in ipairs({ { "holidays", T("Festivals") }, { "showWeekly", T("Weekly e
     b:SetScript("OnLeave", function() GameTooltip:Hide() end)
     S.kindBtns[#S.kindBtns + 1] = b
 end
+-- simple view: ribbons only as thin color lines (names in the day list and the tooltip)
+S.simpleBtn = SButton("", 24, -926, 388, function()
+    if DB.settings.ribbonSimple then DB.settings.ribbonSimple = nil else DB.settings.ribbonSimple = true end
+    S.Refresh()
+    if f:IsShown() then Refresh() end
+end)
+S.simpleBtn:HookScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_TOP")
+    GameTooltip:AddLine(T("Simple ribbons"), 1, 0.82, 0)
+    GameTooltip:AddLine(T("Show the game's entries only as thin color lines. Their names stay in the day list and when you hover a day."), 1, 1, 1, true)
+    GameTooltip:Show()
+end)
+S.simpleBtn:HookScript("OnLeave", function() GameTooltip:Hide() end)
 
-SButton(T("Reset to defaults"), 24, -944, 170, ResetSettings)
+SButton(T("Reset to defaults"), 24, -976, 170, ResetSettings)
 -- language: auto (game client) -> 한국어 -> English; applies after /reload
-S.langBtn = SButton("", 210, -944, 250, function()
+S.langBtn = SButton("", 210, -976, 250, function()
     local cur = DB.settings.lang
     DB.settings.lang = (cur == nil and "ko") or (cur == "ko" and "en") or nil
     S.Refresh()
@@ -4678,11 +4725,11 @@ StaticPopupDialogs["WARBANDCAL_RELOAD"] = {
     timeout = 0, whileDead = true, hideOnEscape = true,
 }
 -- the game's own calendar button (minimap clock / keybind) opens Warband Calendar instead
-S.replaceBtn = SButton("", 468, -944, 214, function()
+S.replaceBtn = SButton("", 468, -976, 214, function()
     if DB.settings.replaceCal == false then DB.settings.replaceCal = nil else DB.settings.replaceCal = false end
     S.Refresh()
 end)
-SButton(T("Close"), 690, -944, 120, function() S:Hide() end)
+SButton(T("Close"), 690, -976, 120, function() S:Hide() end)
 
 function S.Refresh()
     if not DB then return end
@@ -4705,6 +4752,7 @@ function S.Refresh()
     for _, b in ipairs(S.presetBtns or {}) do
         b:SetText(DB.settings[b.key] == false and b.offText or b.onText)
     end
+    S.simpleBtn:SetText(T("Simple ribbons") .. ": " .. (DB.settings.ribbonSimple and T("|cff4ee88aOn|r") or T("|cffff6060Off|r")))
     for _, b in ipairs(S.kindBtns) do
         local on = b.defaultOn and (DB.settings[b.key] ~= false) or (not b.defaultOn and DB.settings[b.key])
         b:SetText(b.label .. ": " .. (on and T("|cff4ee88aShow|r") or T("|cffff6060Hide|r")))
@@ -4720,7 +4768,7 @@ function S.Refresh()
 end
 S:SetScript("OnShow", function()
     local h = UIParent:GetHeight() or 1080
-    S:SetScale(math.min(1, (h * 0.96) / 990)) -- shrink the window on short screens so everything fits
+    S:SetScale(math.min(1, (h * 0.96) / 1022)) -- shrink the window on short screens so everything fits
     S.Refresh()
 end)
 end -- BuildSettings

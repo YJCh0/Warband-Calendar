@@ -31,6 +31,14 @@ const srv = http.createServer((req, res) => {
   await pg.click('.cell[data-date="2026-12-10"]'); await pg.waitForTimeout(200);
   await pg.screenshot({ path: path.join(outDir, 'mobile_calendar.png'), fullPage: true });
   console.log('stored:', await pg.evaluate(() => localStorage.getItem('wc_disp')), '| errors:', errs.length ? errs : 'none');
+  // busy day: one-line events; simple ribbons: thin lines only
+  const busy = await pg.evaluate(() => { const c = document.querySelector('.cell[data-date="2026-12-10"]'); return { ev: c.querySelectorAll('.ev').length, compact: c.querySelectorAll('.ev.c').length, more: (c.querySelector('.more') || {}).textContent || '', named: [...c.querySelectorAll('.rb:not(.thin)')].length }; });
+  await pg.evaluate(() => { setDisp('ribbonSimple', true); render(); });
+  const simple = await pg.evaluate(() => { const c = document.querySelector('.cell[data-date="2026-12-10"]'); return [...c.querySelectorAll('.rb:not(.thin)')].length; });
+  await pg.screenshot({ path: path.join(outDir, 'mobile_busy_simple.png') });
+  await pg.evaluate(() => { setDisp('ribbonSimple', false); render(); });
+  console.log('busy day:', busy, '| named ribbons in simple view:', simple);
+  if (!busy.compact || simple !== 0) errs.push('busy day / simple ribbons check failed');
   // time zones: realm 17h behind → the detail sheet shows "my time" too; with the setting on, times move
   injectTz = (-new Date().getTimezoneOffset() * 60) - 17 * 3600;
   await pg.reload(); await pg.waitForTimeout(700);

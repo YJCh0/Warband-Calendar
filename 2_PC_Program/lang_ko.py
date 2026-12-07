@@ -1,6 +1,8 @@
 """Korean translations for the PC program (English source text -> Korean). Generated; edit freely."""
 
 KO = {
+    'Simple ribbons': '단순한 띠',
+    "Show the game's entries only as thin color lines. Their names stay in the day list and when you hover a day.": '기본 달력 항목을 이름 없이 얇은 색 선으로만 보여 줘요. 이름은 오른쪽 목록과 날짜에 마우스를 올리면 나와요.',
     'Times in my time zone': '내 시간대로 보기',
     "Event times are realm time, like in the game. Turn on to see this device's time instead": '일정 시간은 게임처럼 서버 시간이에요. 켜면 이 기기의 시간으로 바꿔 보여 줘요',
     'Realm time {0}': '서버 시간 {0}',

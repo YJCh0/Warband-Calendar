@@ -99,14 +99,15 @@ Copy `1_WoW_AddOn/WarbandCalendar` to `World of Warcraft/_retail_/Interface/AddO
   - **Weekly events**: PvP brawls (red), bonus events and timewalking (gold).
   - **Raid schedule**: the current raid's opening day (orange), raid reset days (gray-blue), and raid lockouts ending that day for all your characters (violet).
   - Multi-day entries run across the days as one ribbon and keep their row; the name is on the first day (and at the start of each week).
-  - When several overlap, the ribbons stack. The day's invites move down to make room; the ones that no longer fit are counted in **+N**.
-  - Hover a day for the full list (which raids reset, which characters' lockouts end).
+  - When several overlap, only the first ribbon (behind the date) carries its name; the others are **thin color lines** under it, so the day's events keep their room.
+  - **Simple ribbons** (Settings → Calendar display) makes every ribbon a thin line, names only in the day list and the hover.
+  - **Hover a day** for everything on it: the game's entries (which raids reset, whose lockouts end) and every event with your response and who accepted.
   - Clicking a day also lists that day's entries at the top of the right panel (hover one for details).
   - These come from the game calendar. Turning a switch on also turns on the matching filter of the game's own calendar (some, like raid resets, are off there by default), otherwise the game sends nothing to show. A switch only changes something in months that have such entries.
 - **Raid week counter**: above the calendar, e.g. "The Venomous Abyss · Week 16 · day 107" — weeks since the current raid opened in your region (week 1 = the opening week). Current season only. On by default (Settings → Calendar display).
 - **Time zones**: event times are **realm (server) time**, like the game's own calendar. When your clock differs from the realm's (playing outside the realm's time zone), countdowns and alerts still use the real moment, and the detail window adds your time, e.g. `20:00 (realm) · your time 13:00`. In the PC program and on the phone, **Times in my time zone** (Settings → Calendar display / ⚙) shows every event in that device's time, on the right day; the detail then shows the realm time as well. In Korea nothing changes (realm and local time are both KST).
 - The PC program and the phone page show the same ribbons and week counter. They start from the add-on's settings; **PC: Settings → Calendar display**, **phone: ⚙ at the top** change them for that device only.
-- Each day cell shows **time + title**, and below it **your accepted character** (class color).
+- Each day cell shows **time + title**, and below it **your accepted character** (class color). On **busy days** (more events than fit) every event becomes **one line** (time + title), up to four, and the rest are counted in **+N**.
 - **Events with the same day, time and title** are kept **apart** by event ID. Same titles get numbers like `Mythic #1`, `Mythic #2`. (The same event seen by different characters is merged.) If **each event shows up twice per character**, type `/wcal merge` (events with the same title and time are merged).
 - **Overlap warning**: two or more events at the same time get an orange `Overlap` in the day cell, `[Overlap]` in the list and `N more event(s) at the same time` in the detail window. Saving an event at a time that is already taken asks first, and **events you accepted / are tentative for that overlap** trigger an alert.
 - The **title color** is your response: accepted = green, tentative = orange, declined = red, no reply = gray.
@@ -233,6 +234,7 @@ Open it with the **Settings** button above the calendar, `/wcal config`, or Shif
 **Calendar display**
 - **Festivals / Weekly events / Raid schedule**: Show / Hide each (default Hide). Hover a button to see what it covers.
 - **Raid week counter**: Show / Hide (default Show)
+- **Simple ribbons**: On / Off (default Off) — every ribbon as a thin color line
 
 **Alerts**
 - alerts on/off

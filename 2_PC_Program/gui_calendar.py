@@ -376,15 +376,18 @@ class CalendarPage:
         return {dk: [it for it in lst if self.disp(it.get("group") or season.GROUP_OF.get(it["kind"], "fest"))] for dk, lst in items.items()}
 
     def _tip(self, widget, lines):
-        """small hover tooltip: [(text, color)]"""
+        """small hover tooltip: [(text, color)]. lines=None: read widget._tipdata at hover time (reused widgets)"""
         def show(e):
             hide()
+            data = lines if lines is not None else getattr(widget, "_tipdata", None)
+            if not data:
+                return
             tw = tk.Toplevel(widget)
             tw.wm_overrideredirect(True)
             tw.configure(bg=BORDER)
             inner = tk.Frame(tw, bg=CARD)
             inner.pack(padx=1, pady=1)
-            for text, col in lines:
+            for text, col in data:
                 tk.Label(inner, text=text, font=self.F(9), bg=CARD, fg=col, anchor="w", justify="left", padx=8).pack(fill="x")
             tw.wm_geometry(f"+{e.x_root + 12}+{e.y_root + 12}")
             widget._tipw = tw
@@ -546,8 +549,30 @@ class CalendarPage:
             cell["num"].config(text=f"{day}", bg=bg, fg=numfg, font=self.F(10, True))
             cell["dot"].config(text="●" if any(self.needs(e) for e in day_evs) else "")
             lay = lanes.get(dk) or {"lanes": {}, "max": 0, "items": []}
-            self._draw_lanes(cell, lay, dk, bg, nchar)
-            show = day_evs[:max(0, 2 - (lay["max"] + 1) // 2)]   # ribbons take room: fewer event pills, the rest go to "+N"
+            room = self._draw_lanes(cell, lay, dk, bg, nchar)
+            # two-line events while they fit; on busy days one line each; the rest go to "+N"
+            cell_h = fr.winfo_height() if fr.winfo_height() > 40 else (self.grid.winfo_height() or 600) // max(weeks, 1)
+            ch = max(30, cell_h) - 30 - room                   # minus the date row and padding
+            fit = max(0, min(2, ch // 36))                      # a two-line pill is ~34 px
+            compact = len(day_evs) > fit
+            if compact:                                        # one-line pills are ~17 px; keep a line for "+N"
+                fit = len(day_evs) if len(day_evs) * 17 <= ch else max(0, min(4, (ch - 14) // 17))
+            show = day_evs[:fit]
+            # hover a day: the game's entries and every event (time, title, who accepted)
+            tip = [(f"{int(dk[5:7])}/{int(dk[8:])}", GOLD)]
+            for it in lay["items"]:
+                tip.append((it["label"], it["color"]))
+                tip += [("   " + l, FG) for l in it.get("tip") or []]
+            for ev in day_evs:
+                tip.append((f"{int(ev['hour']):02d}:{int(ev['minute']):02d} {ev['title']}", KINDC[self.my_kind(ev)]))
+                acc = [c.get("name") or "?" for c in self.mine(ev) if kind_of(c.get("status")) == "accept"]
+                if acc:
+                    tip.append(("   " + ", ".join(acc), FG))
+            for w in (fr, cell["num"], cell["box"], cell["nrow"]):
+                w._tipdata = tip if len(tip) > 1 else None     # these widgets are reused: bind once, read the data on hover
+                if not getattr(w, "_tipbound", False):
+                    self._tip(w, None)
+                    w._tipbound = True
             for ev in show:
                 name, col = DIFF.get(ev.get("diff"), (None, UNKNOWN))
                 k = self.my_kind(ev)
@@ -560,6 +585,11 @@ class CalendarPage:
                 lab = tk.Label(txt, text=f"{int(ev['hour']):02d}:{int(ev['minute']):02d} {shorten(ev['title'], nchar)}",
                                anchor="w", font=self.F(8, True), bg=pill["bg"], fg=DIM if past else KINDC[k], padx=4, pady=0)
                 lab.pack(fill="x")
+                for w in (pill, txt, lab):
+                    w.bind("<Button-1>", lambda e, key=ev["key"], d_=dk: self._click_ev(d_, key))
+                    self._tip(w, tip)
+                if compact:
+                    continue                                  # one line on busy days
                 acc = [c for c in self.mine(ev) if kind_of(c.get("status")) == "accept"]
                 if acc:
                     who = shorten(acc[0].get("name") or "?", max(3, nchar + 2)) + (f" +{len(acc) - 1}" if len(acc) > 1 else "")
@@ -578,22 +608,32 @@ class CalendarPage:
                 w.bind("<Button-1>", lambda e, d_=dk: self.pick_day(d_))
 
     def _draw_lanes(self, cell, lay, dk, bg, nchar):
-        """ribbons for festivals, brawls, lockouts...: one lane per entry, kept for as long as it runs"""
+        """ribbons for festivals, brawls, lockouts...: one lane per entry, kept for as long as it runs.
+        Lane 1 carries the name; lanes 2+ are thin color lines (all of them with "Simple ribbons"). Returns the height used."""
         if not lay["max"]:
-            return
+            return 0
         tip = [(f"{int(dk[5:7])}/{int(dk[8:])}", GOLD)]
         for it in lay["items"]:
             tip.append((it["label"], it["color"]))
             tip += [("   " + l, FG) for l in it.get("tip") or []]
-        day = int(dk[8:])
+        day, simple, used = int(dk[8:]), self.disp("ribbonSimple"), 0
         for ln in range(1, lay["max"] + 1):
             it = lay["lanes"].get(ln)
-            row = tk.Frame(cell["box"], bg=bg, height=15)
+            thin = simple or ln > 1
+            row = tk.Frame(cell["box"], bg=bg, height=4 if thin else 15)
             row.pack(fill="x", pady=(0, 1))
             row.pack_propagate(False)
+            used += (5 if thin else 16)
             if not it:
                 continue                                # empty lane keeps the ribbons below lined up
             col = it["color"]
+            if thin:
+                band = tk.Frame(row, bg=blend(col, bg, 0.80))
+                band.pack(fill="both", expand=True, padx=(0 if not it["first"] else 2, 0 if not it["last"] else 2))
+                for w in (row, band):
+                    w.bind("<Button-1>", lambda e, d_=dk: self.pick_day(d_))
+                    self._tip(w, tip)
+                continue
             band = tk.Frame(row, bg=blend(col, bg, 0.30))
             band.pack(fill="both", expand=True, padx=(0 if not it["first"] else 2, 0 if not it["last"] else 2))
             if it["first"]:
@@ -605,6 +645,7 @@ class CalendarPage:
             for w in (row, band, lab):
                 w.bind("<Button-1>", lambda e, d_=dk: self.pick_day(d_))
                 self._tip(w, tip)
+        return used
 
     # ------------------------------------------------------------------ right side
     def _clear_actions(self):
