@@ -275,6 +275,10 @@ local KO = { -- English -> Korean
     ["Game calendar: |cff4ee88aWarband|r"] = "게임 달력 버튼: |cff4ee88a이 애드온|r",
     ["Game calendar: |cffff6060Blizzard|r"] = "게임 달력 버튼: |cffff6060기본 달력|r",
     ["Warband Calendar settings"] = "전투부대 달력 설정",
+    ["Blizzard calendar"] = "기본 달력으로",
+    ["Switch to the Blizzard calendar"] = "기본 달력으로 바꾸기",
+    ["The game's calendar button will open the Blizzard calendar. Switch back with the Warband Calendar button above it."] = "게임의 달력 버튼을 누르면 기본 달력이 열려요. 기본 달력 위의 '전투부대 달력' 버튼으로 다시 돌아올 수 있어요.",
+    ["The game's calendar button now opens the Blizzard calendar. Use |cffffd100Warband Calendar|r above it to switch back."] = "이제 게임의 달력 버튼은 기본 달력을 열어요. 기본 달력 위의 |cffffd100전투부대 달력|r 버튼으로 돌아올 수 있어요.",
     ["Wed"] = "수",
     ["Weekly copy finished: %d week(s) created"] = "매주 복사를 마쳤어요: %d주 성공",
     ["Weekly copy: week %d/%d..."] = "매주 복사 %d/%d주차...",
@@ -4724,11 +4728,6 @@ StaticPopupDialogs["WARBANDCAL_RELOAD"] = {
     OnAccept = function() ReloadUI() end,
     timeout = 0, whileDead = true, hideOnEscape = true,
 }
--- the game's own calendar button (minimap clock / keybind) opens Warband Calendar instead
-S.replaceBtn = SButton("", 468, -976, 214, function()
-    if DB.settings.replaceCal == false then DB.settings.replaceCal = nil else DB.settings.replaceCal = false end
-    S.Refresh()
-end)
 SButton(T("Close"), 690, -976, 120, function() S:Hide() end)
 
 function S.Refresh()
@@ -4761,7 +4760,6 @@ function S.Refresh()
             or b.key == "holidays" and T("Darkmoon Faire and holidays")
             or T("Weeks since the current raid opened, above the calendar")
     end
-    S.replaceBtn:SetText(DB.settings.replaceCal == false and T("Game calendar: |cffff6060Blizzard|r") or T("Game calendar: |cff4ee88aWarband|r"))
     local l = DB.settings.lang
     S.langBtn:SetText("Language / 언어: " .. ((l == "ko" and "한국어") or (l == "en" and "English")
         or ((GetLocale() == "koKR" and "자동 (한국어)") or "Auto (English)")))
@@ -4793,10 +4791,42 @@ end
 -- Events / slash commands
 ---------------------------------------------------------------------
 -- Opening the game calendar (minimap clock button, keybind, ...) opens Warband Calendar instead.
--- Hold Shift, use 'Open in Blizzard calendar', or turn it off in settings to get the game calendar.
+-- Which one opens is switched on the calendars themselves: "Blizzard calendar" in Warband Calendar's title bar,
+-- and "Warband Calendar" above the Blizzard calendar. Shift + the game's button opens the Blizzard one once.
+function f.UseBlizzardCalendar()
+    DB.settings.replaceCal = false
+    f:Hide()
+    f.calBypass = true
+    if ToggleCalendar then pcall(ToggleCalendar) else f.calBypass = false end
+    Say(T("The game's calendar button now opens the Blizzard calendar. Use |cffffd100Warband Calendar|r above it to switch back."))
+end
+function f.UseWarbandCalendar()
+    DB.settings.replaceCal = nil
+    if CalendarFrame and CalendarFrame:IsShown() then HideUIPanel(CalendarFrame) end
+    f:Show(); Refresh()
+end
+f.blizBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+f.blizBtn:SetSize(150, 20)
+f.blizBtn:SetPoint("TOPRIGHT", f, "TOPRIGHT", -28, -2)     -- in the title bar, left of the close button
+f.blizBtn:SetText(T("Blizzard calendar"))
+f.blizBtn:SetScript("OnClick", function() f.UseBlizzardCalendar() end)
+f.blizBtn:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_BOTTOMLEFT")
+    GameTooltip:AddLine(T("Switch to the Blizzard calendar"), 1, 0.82, 0)
+    GameTooltip:AddLine(T("The game's calendar button will open the Blizzard calendar. Switch back with the Warband Calendar button above it."), 1, 1, 1, true)
+    GameTooltip:Show()
+end)
+f.blizBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
+
 function f.HookGameCalendar()
     if f.calHooked or not CalendarFrame then return end
     f.calHooked = true
+    -- the way back, sitting just above the Blizzard calendar
+    f.wbBtn = CreateFrame("Button", nil, CalendarFrame, "UIPanelButtonTemplate")
+    f.wbBtn:SetSize(170, 24)
+    f.wbBtn:SetPoint("BOTTOMLEFT", CalendarFrame, "TOPLEFT", 0, 2)
+    f.wbBtn:SetText(T("Warband Calendar"))
+    f.wbBtn:SetScript("OnClick", function() f.UseWarbandCalendar() end)
     CalendarFrame:HookScript("OnShow", function(cal)
         if f.calBypass or IsShiftKeyDown() or not DB or DB.settings.replaceCal == false then
             f.calBypass = false

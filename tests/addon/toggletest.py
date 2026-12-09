@@ -9,10 +9,7 @@ for loc in ("koKR", "enUS"):
     L.execute('SlashCmdList["WARBANDCAL"]("config")')
     G = L.globals(); S = G.WarbandCalendarSettings
     def click(b): b._scripts.OnClick(b, "LeftButton")
-    btn = S.replaceBtn; seq = []
-    for _ in range(4):
-        seq.append(f"{btn._text} [{G.WarbandCalendarDB.settings.replaceCal}]"); click(btn)
-    print(loc, "game calendar button:", " → ".join(seq))
+    print(loc, "settings has no game-calendar switch:", S.replaceBtn is None)
     for b in [S.presetBtns[i] for i in range(1, len(S.presetBtns) + 1)]:
         vals = []
         for _ in range(3):
