@@ -321,7 +321,7 @@ function C_Calendar.EventClearLocked() CAL.open.locked = nil; CAL.setLocked = fa
 function C_Calendar.UpdateEvent() CAL.updated = (CAL.updated or 0) + 1 end
 function C_Calendar.CreatePlayerEvent() CAL.creating = {} end
 function C_Calendar.EventSetTitle(t) CAL.creating.title = t end
-function C_Calendar.EventSetDescription(t) CAL.creating.desc = t end
+function C_Calendar.EventSetDescription(t) if CAL.creating then CAL.creating.desc = t elseif CAL.open then CAL.open.desc = t end end
 function C_Calendar.EventSetDate(m, d, y) CAL.creating.m, CAL.creating.d, CAL.creating.y = m, d, y end
 function C_Calendar.EventSetTime(h, mi) CAL.creating.hour, CAL.creating.minute = h, mi end
 function C_Calendar.EventSetType(t) CAL.creating.etype = t end

@@ -212,6 +212,10 @@ local KO = { -- English -> Korean
     ["Roster saves: |cffffd100Accepted only|r"] = "명단 저장 인원: |cffffd100수락만|r",
     ["Sat"] = "토",
     ["Save"] = "저장",
+    ["Edit"] = "수정",
+    ["Open the details of the event to edit first."] = "수정할 일정의 세부 창을 먼저 열어 주세요.",
+    ["Couldn't save the description. WoW may have blocked it. Edit it in the Blizzard calendar."] = "메모를 저장하지 못했어요. 와우가 막았을 수 있어요. 기본 달력에서 수정해 주세요.",
+    ["Description saved. Everyone invited sees it."] = "달력 메모를 저장했어요. 초대된 사람 모두에게 보여요.",
     ["Save event template too: |cff4ee88aOn|r"] = "일정 틀도 저장: |cff4ee88a켬|r",
     ["Save event template too: |cffff6060Off|r"] = "일정 틀도 저장: |cffff6060끔|r",
     ["Save roster as preset"] = "이 명단을 프리셋으로",
@@ -1928,6 +1932,64 @@ d.desc = FS(descChild, 13, "LEFT", "")
 d.desc:SetPoint("TOPLEFT", 4, -3); d.desc:SetWidth(LEFT_W - 48)
 d.desc:SetJustifyV("TOP"); d.desc:SetWordWrap(true)
 
+-- the event description is the calendar's shared note: its creator and moderators can edit it right here
+d.descEditSF = CreateFrame("ScrollFrame", nil, d, "UIPanelScrollFrameTemplate")
+d.descEditSF:SetPoint("TOPLEFT", d, "TOPLEFT", 16, -146)
+d.descEditSF:SetSize(LEFT_W - 36, 80)
+d.descEditBg = d.descEditSF:CreateTexture(nil, "BACKGROUND")
+d.descEditBg:SetAllPoints(); d.descEditBg:SetColorTexture(1, 0.82, 0, 0.10)   -- a warm tint while editing
+d.descEB = CreateFrame("EditBox", nil, d.descEditSF)
+d.descEB:SetMultiLine(true); d.descEB:SetAutoFocus(false); d.descEB:SetMaxLetters(255)
+d.descEB:SetFont(FONT, 13, ""); RegFont(d.descEB, 13, "")
+d.descEB:SetWidth(LEFT_W - 48); d.descEB:SetHeight(80)
+d.descEB:SetTextInsets(4, 4, 3, 3)
+d.descEB:SetScript("OnEscapePressed", function() d.StopDescEdit() end)
+d.descEditSF:SetScrollChild(d.descEB)
+d.descEditSF:Hide()
+d.descEditBtn = CreateFrame("Button", nil, d, "UIPanelButtonTemplate")
+d.descEditBtn:SetSize(56, 22); d.descEditBtn:SetText(T("Edit"))
+d.descEditBtn:SetPoint("TOPLEFT", d, "TOPLEFT", LEFT_W - 118, -124)
+d.descEditBtn:SetScript("OnClick", function()
+    if d.descEditSF:IsShown() then d.SaveDesc() else d.StartDescEdit() end
+end)
+d.descCancel = CreateFrame("Button", nil, d, "UIPanelButtonTemplate")
+d.descCancel:SetSize(56, 22); d.descCancel:SetText(T("Cancel"))
+d.descCancel:SetPoint("LEFT", d.descEditBtn, "RIGHT", 4, 0)
+d.descCancel:SetScript("OnClick", function() d.StopDescEdit() end)
+d.descCancel:Hide()
+function d.StartDescEdit()
+    if not canEdit then return end
+    d.descEB:SetText(d.descText or "")
+    descSF:Hide(); d.descEditSF:Show()
+    d.descEditBtn:SetText(T("Save")); d.descCancel:Show()
+    d.descEB:SetFocus(); d.descEB:SetCursorPosition(#(d.descText or ""))
+end
+function d.StopDescEdit()
+    d.descEB:ClearFocus()
+    d.descEditSF:Hide(); descSF:Show()
+    d.descEditBtn:SetText(T("Edit")); d.descCancel:Hide()
+end
+-- saving an edit: set the description on the open event, then UpdateEvent (like locking)
+function d.SaveDesc()
+    local ok, info = pcall(C_Calendar.GetEventInfo)
+    if not ok or not info or not d:IsShown() or d.stored or not canEdit then
+        Say(T("Open the details of the event to edit first.")); return
+    end
+    local text = string.gsub(d.descEB:GetText() or "", "^%s*(.-)%s*$", "%1")
+    local key = d.curKey
+    ok = d.Cal("EventSetDescription", text) and d.Cal("UpdateEvent")   -- d.Cal: Cal is defined further down
+    if not ok then
+        Say(T("Couldn't save the description. WoW may have blocked it. Edit it in the Blizzard calendar."))
+        return
+    end
+    d.descText = text
+    d.desc:SetText(text ~= "" and text or T("|cff777777(No description)|r"))
+    descChild:SetHeight(math.max((d.desc:GetStringHeight() or 0) + 8, 80))
+    if key and DB.info[key] then DB.info[key].desc = text ~= "" and text or nil end
+    d.StopDescEdit()
+    Say(T("Description saved. Everyone invited sees it."))
+end
+
 -- my private note (saved per event, only visible to me)
 Label(T("|cffffd100My private note|r"), 16, -234)
 local memoBg = CreateFrame("Frame", nil, d)
@@ -2072,6 +2134,7 @@ local function Cal(fname, ...)
     if not ok then Say(T("Error: ") .. tostring(err)); return false end
     return true
 end
+d.Cal = Cal
 
 -- the calendar handles one action at a time → wait for the previous one before running the next
 local CalQ = {}
@@ -2215,8 +2278,10 @@ local function FillDetail(data)
     d.lockBadge:SetText(data.locked and T("|cffffd100[Locked]|r |cffddddddResponses can't be changed|r") or "")
     d.warnBadge:SetText(data.overlapText or "")
 
-    -- event description
+    -- event description (leaving edit mode when another event is shown)
     local desc = data.desc
+    d.descText = desc
+    if d.descKey ~= data.key then d.descKey = data.key; d.StopDescEdit() end
     if not desc or desc == "" then
         d.desc:SetText(T("|cff777777(No description)|r"))
     else
@@ -2231,6 +2296,8 @@ local function FillDetail(data)
     end
 
     canEdit = data.live and data.canEdit and true or false
+    d.descEditBtn:SetShown(canEdit)
+    if not canEdit then d.StopDescEdit() end
     local list = data.list
     table.sort(list, function(a, b)
         local pa, pb = PRIORITY[a.status] or 9, PRIORITY[b.status] or 9

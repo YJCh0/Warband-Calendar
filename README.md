@@ -136,6 +136,7 @@ Two tabs at the top of the panel.
 As the creator or a moderator you get more:
 - Click an invitee row → **Confirm (counts as accepted) / Standby / Out (counts as declined) / Make or remove moderator / Remove invite**
 - **Invite** by name
+- **Edit the event description** (the calendar's shared note) right in the detail window: **Edit** next to *Event description* → type → **Save** (Esc or **Cancel** to leave it). Everyone invited sees it. Only the creator and moderators get the button; your private note below stays yours.
 - **Lock / unlock** the event
 - **Delete** the event (asks first)
 - **Locking** also saves the event (UpdateEvent), so the server has it. Locked events get a **`Locked` mark** in the cell and list, and **`[Locked] Responses can't be changed`** in the detail window. (The button becomes `Unlock`.)
@@ -439,7 +440,7 @@ On the program's **Mobile** page:
 
 ## Updates (GitHub releases)
 
-New versions are published as *releases* of the GitHub repository **[YJCh0/Warband-Calendar](https://github.com/YJCh0/Warband-Calendar/releases)**. The program checks for the latest release at start and every 6 hours and shows **"New version available · 2.4 → 2.5"** at the top of the window.
+New versions are published as *releases* of the GitHub repository **[YJCh0/Warband-Calendar](https://github.com/YJCh0/Warband-Calendar/releases)**. The program checks for the latest release at start and every 6 hours and shows **"New version available · 2.5 → 2.6"** at the top of the window.
 
 **For users**
 - Using the exe: **Update now** → it downloads the new exe, swaps itself and restarts. Settings, keys and Drive setup stay.
@@ -457,7 +458,7 @@ New versions are published as *releases* of the GitHub repository **[YJCh0/Warba
 
 **Publishing a new version (every time)**
 1. Upload the changed files (**Add file → Upload files**, same locations).
-2. **Releases → Draft a new release** → type a **higher** tag such as `v2.5` under *Choose a tag* → title and notes → **Publish release**.
+2. **Releases → Draft a new release** → type a **higher** tag such as `v2.6` under *Choose a tag* → title and notes → **Publish release**.
 3. The **Actions** tab runs "Release build" (about 5 minutes). Then `WarbandCalendar.exe` and `WarbandCalendar-Companion.zip` are attached to the release. Users are notified only after the exe is attached.
    - The version number comes from the tag and is written into the program and the add-on (`.toc`). No need to edit it in the code.
    - A red ✗ means it failed; click it and capture the error. **Re-run jobs** retries without deleting the release.
